@@ -796,7 +796,7 @@ function textoCuentasSinPagar(m,cuentas,ref){
   const lineas=cuentas.map(c=>{
     const motivo=motivoNoPagado(c);
     const dias=diasDesde(c.fechaInstalacion,ref);
-    return `• ${c.cuenta} · ${c.cliente} · ${fmtDateObj(c.fechaInstalacion)} (${dias} día${dias!==1?'s':''}) · ${c.plan}${c.adeudo!=null?' · debe '+fmtMoney(c.adeudo):''} · 🔒 comisión ${fmtMoney(c.importe)}${motivo?' · '+motivo:''}`;
+    return `• ${c.cuenta} · ${c.cliente} · ${fmtDateObj(c.fechaInstalacion)} (${dias} día${dias!==1?'s':''}) · ${c.plan}${c.adeudo!=null?' · debe '+fmtMoney(c.adeudo):''} · 💸 comisión ${fmtMoney(c.importe)}${motivo?' · '+motivo:''}`;
   }).join('\n');
   return `📋 Cuentas sin pagar de ${m.nombre} (25 a 119 días de instaladas):\n\n${lineas}`;
 }
@@ -1598,13 +1598,13 @@ function semanaMenos(semana,n,ref){
 }
 // Cuántas de esas cuentas traen un valor dado en la columna V de COMISIONES. Ojo: `semana` es el
 // número TAL CUAL viene en V (la semana en que se paga la comisión), no la semana real en que se
-// pagó la cuenta — van corridas una entre sí, ver vSemanaPasada. Las que no traen semana no se
+// pagó la cuenta — van corridas una entre sí, ver vSemanaActual. Las que no traen semana no se
 // cuentan en ninguna: se sabe que ya se pagaron, pero no cuándo.
 // La hoja NPPF (col. E: NPPF / REVERSO / NORMAL) confirma el estado actual de cada cuenta, porque se
 // actualiza antes que COMISIONES. COMISIONES sigue siendo la base (fecha, coach, semana de pago):
 //  · NPPF o REVERSO → no pagada, aunque COMISIONES ya la dé por comisionada.
-//  · NORMAL, instalada hace 119 días o menos, y COMISIONES aún no la marca pagada → pagada recién: cuenta en la semana que se paga
-//    ahora (la misma "última semana" de vSemanaPasada), porque NPPF no dice cuándo se pagó.
+//  · NORMAL, instalada hace 119 días o menos, y COMISIONES aún no la marca pagada → pagada recién: cuenta en la semana
+//    que corre (con el número de V que le tocará en COMISIONES, ver semanaVEnCurso), porque NPPF no dice cuándo se pagó.
 //  · NORMAL y COMISIONES ya la trae pagada, o cuenta que no está en NPPF → se queda como en COMISIONES.
 function aplicarNPPF(c){
   const yaPagada=/^YA COMISIONADA/i.test(c.estatusPago);
@@ -1614,9 +1614,14 @@ function aplicarNPPF(c){
   // Una cuenta de más de 119 días (fuera de la ventana de cuentas sin pagar) se queda como en COMISIONES.
   const dias=c.fechaInstalacion?(Date.now()-c.fechaInstalacion.getTime())/86400000:null;
   if(c.nppf==='NORMAL'&&!yaPagada&&dias!==null&&dias<=DIAS_SIN_PAGAR_MAX){
-    return{...c,estatusPago:'YA COMISIONADA (confirmada en NPPF)',semanaPago:semanaISO(new Date())};
+    return{...c,estatusPago:'YA COMISIONADA (confirmada en NPPF)',semanaPago:semanaVEnCurso(new Date())};
   }
   return c;
+}
+// El número que llevará en la columna V una cuenta pagada en la semana que corre: el de la semana
+// siguiente (la comisión se paga una adelante). Se calcula sumando 7 días para dar bien la vuelta al año.
+function semanaVEnCurso(ref){
+  return semanaISO(new Date(ref.getTime()+7*86400000));
 }
 function pagadasEnSemana(pagadas,semana){
   return pagadas.filter(c=>c.semanaPago===semana).length;
@@ -4715,23 +4720,22 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
 
   // ── Ventas del equipo: semana/mes en curso, rechazos, asignaciones y cuentas sin pagar ──
   const semanaIni=startOfWeek(now);
-  // Las dos semanas de pago que se comparan: las dos ya cerradas antes de la que corre. La semana
-  // viva nunca entra, porque su comisión se paga hasta la siguiente. Si hoy es la 37, se comparan
-  // la 36 contra la 35. Las fechas son esas mismas semanas, solo para mostrarlas en pantalla.
+  // Las dos semanas de pago que se comparan: la que corre contra la pasada. La que corre se conoce
+  // gracias a la hoja NPPF (se actualiza a diario): lo que ahí ya dice NORMAL y COMISIONES todavía
+  // no refleja se pagó en esta semana (ver aplicarNPPF). Si hoy es la 37, se compara la 37 (en
+  // curso) contra la 36. Las fechas son esas mismas semanas, solo para mostrarlas en pantalla.
   const semanaActualNum=semanaISO(now);
   const semanaPasadaNum=semanaMenos(semanaActualNum,1,now);
-  const semanaAntepasadaNum=semanaMenos(semanaActualNum,2,now);
   // OJO con la columna V de COMISIONES: no trae la semana en que se pagó la cuenta, sino aquella
   // en que se paga la comisión de esa cuenta, que va UNA ADELANTE. O sea que las cuentas pagadas
-  // en la semana 36 vienen marcadas con 37, y las de la 35 con 36. Por eso lo que se busca en V
+  // en la semana 37 vienen marcadas con 38, y las de la 36 con 37. Por eso lo que se busca en V
   // está corrido un lugar respecto a lo que se muestra en pantalla: en pantalla va la semana real
-  // (36 y 35, que es como las nombra el negocio) y en V se buscan 37 y 36.
+  // (37 y 36, que es como las nombra el negocio) y en V se buscan 38 y 37.
+  const vSemanaActual=semanaVEnCurso(now);
   const vSemanaPasada=semanaActualNum;
-  const vSemanaAntepasada=semanaMenos(semanaActualNum,1,now);
+  const semanaActualFin=endOfWeek(semanaIni);
   const semanaPasadaIni=(()=>{const d=new Date(semanaIni);d.setDate(d.getDate()-7);return d;})();
   const semanaPasadaFin=endOfWeek(semanaPasadaIni);
-  const semanaAntepasadaIni=(()=>{const d=new Date(semanaIni);d.setDate(d.getDate()-14);return d;})();
-  const semanaAntepasadaFin=endOfWeek(semanaAntepasadaIni);
   const[periodoVentas,setPeriodoVentas]=useState('semana');
   // offsetVentas: 0 = periodo actual, 1 = el anterior, 2 = dos atrás... permite hojear semanas/meses previos
   // sin perder el resto de las tarjetas (sin pagar, pendientes), que siempre reflejan el estado de "hoy".
@@ -4776,8 +4780,8 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
   const sinPagarPorVendedor=[]; // [{m, n, importe, rangos:{label -> {n,importe}}}]
   const instaladoPorPlan2m={}; // plan -> instalaciones (pagadas o no) entre 25 y 119 días, para el % de sin pagar
   // Ritmo de pago del equipo: de las mismas cuentas de la ventana de 25 a 119 días, las que se
-  // pagaron en la semana pasada contra las de la antepasada (ambas cerradas — ver semanaPasadaIni).
-  const pagosPorVendedor=[]; // [{m, pasada, antepasada, importePasada, importeAntepasada}]
+  // pagaron en la semana que corre contra las de la pasada (ver vSemanaActual).
+  const pagosPorVendedor=[]; // [{m, actual, pasada, importeActual, importePasada}]
   const pendientesPorVendedor=[]; // [{m, pendientes}]
   const arpuPorVendedor=[]; // [{m, arpu, n}] — ARPU promedio (sin IVA) de lo activado/instalado en el periodo
   // Mismos datos que arriba, pero agregados por coach (solo se llena si esLider).
@@ -4914,14 +4918,14 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
     });
     const pagadasVend=cuentasPagadas(m.cuentasCom,now);
     if(pagadasVend.length){
+      const deActual=pagadasVend.filter(c=>c.semanaPago===vSemanaActual);
       const dePasada=pagadasVend.filter(c=>c.semanaPago===vSemanaPasada);
-      const deAntepasada=pagadasVend.filter(c=>c.semanaPago===vSemanaAntepasada);
-      if(dePasada.length||deAntepasada.length)pagosPorVendedor.push({
+      if(deActual.length||dePasada.length)pagosPorVendedor.push({
         m,
+        actual:deActual.length,
         pasada:dePasada.length,
-        antepasada:deAntepasada.length,
+        importeActual:deActual.reduce((s,c)=>s+c.importe,0),
         importePasada:dePasada.reduce((s,c)=>s+c.importe,0),
-        importeAntepasada:deAntepasada.reduce((s,c)=>s+c.importe,0),
       });
     }
     const pend=pendientesInstalar30d(m.ventas,now);
@@ -4972,30 +4976,30 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
   const sinPagarPorPlanPctTotal=instaladoPorPlan2mTotal?Math.round(sinPagarPorPlanTotales.n/instaladoPorPlan2mTotal*100):0;
   // Totales del equipo para el panel de ritmo de pago, y el mismo corte agrupado por coach.
   const pagosTotales=pagosPorVendedor.reduce((acc,x)=>({
-    pasada:acc.pasada+x.pasada,antepasada:acc.antepasada+x.antepasada,
-    importePasada:acc.importePasada+x.importePasada,importeAntepasada:acc.importeAntepasada+x.importeAntepasada,
-  }),{pasada:0,antepasada:0,importePasada:0,importeAntepasada:0});
-  const pagosPorVendedorOrdenado=pagosPorVendedor.slice().sort((a,b)=>b.pasada-a.pasada||b.antepasada-a.antepasada);
+    actual:acc.actual+x.actual,pasada:acc.pasada+x.pasada,
+    importeActual:acc.importeActual+x.importeActual,importePasada:acc.importePasada+x.importePasada,
+  }),{actual:0,pasada:0,importeActual:0,importePasada:0});
+  const pagosPorVendedorOrdenado=pagosPorVendedor.slice().sort((a,b)=>b.actual-a.actual||b.pasada-a.pasada);
   const pagosPorCoach=(()=>{
     if(!esLider)return[];
     const porCoach={};
-    (coaches||[]).forEach(c=>{porCoach[c.nombre]={coach:c,vendedores:[],pasada:0,antepasada:0,importePasada:0,importeAntepasada:0};});
+    (coaches||[]).forEach(c=>{porCoach[c.nombre]={coach:c,vendedores:[],actual:0,pasada:0,importeActual:0,importePasada:0};});
     pagosPorVendedor.forEach(item=>{
       const b=porCoach[item.m.reportaA];
       if(!b)return;
       b.vendedores.push(item);
-      b.pasada+=item.pasada;b.antepasada+=item.antepasada;
-      b.importePasada+=item.importePasada;b.importeAntepasada+=item.importeAntepasada;
+      b.actual+=item.actual;b.pasada+=item.pasada;
+      b.importeActual+=item.importeActual;b.importePasada+=item.importePasada;
     });
-    return Object.values(porCoach).filter(c=>c.pasada>0||c.antepasada>0)
-      .map(c=>({...c,vendedores:c.vendedores.slice().sort((a,b)=>b.pasada-a.pasada||b.antepasada-a.antepasada)}))
-      .sort((a,b)=>b.pasada-a.pasada||b.antepasada-a.antepasada);
+    return Object.values(porCoach).filter(c=>c.actual>0||c.pasada>0)
+      .map(c=>({...c,vendedores:c.vendedores.slice().sort((a,b)=>b.actual-a.actual||b.pasada-a.pasada)}))
+      .sort((a,b)=>b.actual-a.actual||b.pasada-a.pasada);
   })();
-  // Comparativo compacto "pagadas la semana pasada vs la antepasada", igual en cada renglón del panel.
-  const DeltaPagos=({pasada,antepasada,importe})=>{
-    const dif=pasada-antepasada;
+  // Comparativo compacto "pagadas en la semana que corre vs la pasada", igual en cada renglón del panel.
+  const DeltaPagos=({actual,pasada,importe})=>{
+    const dif=actual-pasada;
     return <span style={{display:'flex',alignItems:'center',gap:6,fontSize:13}}>
-      <span><b>{pasada}</b> vs <b>{antepasada}</b></span>
+      <span><b>{actual}</b> vs <b>{pasada}</b></span>
       <span style={{fontWeight:700,color:dif>0?'var(--green)':dif<0?'var(--red)':'var(--dim)'}}>{dif>0?`▲ +${dif}`:dif<0?`▼ ${dif}`:'='}</span>
       {importe>0&&<span style={{color:'var(--dim)'}}>{fmtMoney(importe)}</span>}
     </span>;
@@ -5168,25 +5172,24 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
         const pct=totalPeriodo?Math.round(sinPagar.length/totalPeriodo*100):0;
         return <div style={{padding:'6px 8px',background:'var(--rbg)',borderRadius:6,marginBottom:6}}>
           <div style={{fontSize:13,fontWeight:700,color:'var(--red)',marginBottom:3}}>💰 Cuentas sin pagar ({sinPagar.length} · {pct}% de {totalPeriodo} instaladas)</div>
-          <div style={{fontSize:12,color:'var(--dim)',marginBottom:3}}>🔒 = comisión que se libera cuando el cliente pague</div>
+          <div style={{fontSize:12,color:'var(--dim)',marginBottom:3}}>💸 = comisión que se libera cuando el cliente pague</div>
           {/* Informativo: del mismo universo de cuentas (las instaladas hace 25 a 119 días), cuántas
-              ya se pagaron y cómo fue el ritmo de las dos semanas de pago ya cerradas (columna V).
-              La semana en curso no se compara: su comisión se paga hasta la siguiente. */}
+              ya se pagaron y cómo va la semana que corre (hoja NPPF) contra la pasada (columna V). */}
           {(()=>{
             const pagadas=cuentasPagadas(m.cuentasCom,now);
             if(!pagadas.length)return null;
+            const semActual=pagadasEnSemana(pagadas,vSemanaActual);
             const semPasada=pagadasEnSemana(pagadas,vSemanaPasada);
-            const semAntepasada=pagadasEnSemana(pagadas,vSemanaAntepasada);
-            const dif=semPasada-semAntepasada;
+            const dif=semActual-semPasada;
             const pctPag=totalPeriodo?Math.round(pagadas.length/totalPeriodo*100):0;
             const sinSemana=pagadas.filter(c=>!c.semanaPago).length;
             return <div style={{fontSize:13,color:'var(--dim)',lineHeight:1.45,paddingBottom:5,marginBottom:4,borderBottom:'1px solid var(--border)'}}>
               <div>✅ Ya pagadas: <b style={{color:'var(--green)'}}>{pagadas.length}</b> de {totalPeriodo} ({pctPag}%)</div>
               <div>
-                Semana <b>{semanaPasadaNum}</b>: <b>{semPasada}</b> · semana <b>{semanaAntepasadaNum}</b>: <b>{semAntepasada}</b>{' '}
+                Semana <b>{semanaActualNum}</b> (en curso): <b>{semActual}</b> · semana <b>{semanaPasadaNum}</b>: <b>{semPasada}</b>{' '}
                 <span style={{fontWeight:700,color:dif>0?'var(--green)':dif<0?'var(--red)':'var(--dim)'}}>({dif>0?'+':''}{dif})</span>
               </div>
-              <div style={{fontSize:12}}>Sem. {semanaPasadaNum}: {fmtDateObj(semanaPasadaIni)} al {fmtDateObj(semanaPasadaFin)} · sem. {semanaAntepasadaNum}: {fmtDateObj(semanaAntepasadaIni)} al {fmtDateObj(semanaAntepasadaFin)}</div>
+              <div style={{fontSize:12}}>Sem. {semanaActualNum}: {fmtDateObj(semanaIni)} al {fmtDateObj(semanaActualFin)} · sem. {semanaPasadaNum}: {fmtDateObj(semanaPasadaIni)} al {fmtDateObj(semanaPasadaFin)}</div>
               {sinSemana>0&&<div style={{fontSize:12}}>({sinSemana} pagada{sinSemana!==1?'s':''} sin semana de pago en la base, no entra{sinSemana!==1?'n':''} en la comparación)</div>}
             </div>;
           })()}
@@ -5201,7 +5204,7 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
               <div style={{display:'flex',justifyContent:'space-between',gap:6,marginTop:1}}>
                 {/* Adeudo = lo que debe el cliente (hoja NPPF col. D); el monto de la derecha es la comisión (COMISIONES col. T). */}
                 <span>{c.plan}{c.adeudo!=null&&<> · <b style={{color:'var(--red)'}}>Debe {fmtMoney(c.adeudo)}</b></>}</span>
-                <span style={{color:'var(--dim)',fontSize:12,textAlign:'right',whiteSpace:'nowrap'}} title="Comisión que se libera cuando el cliente pague">🔒 {fmtMoney(c.importe)}</span>
+                <span style={{color:'var(--dim)',fontSize:12,textAlign:'right',whiteSpace:'nowrap'}} title="Comisión que se libera cuando el cliente pague">💸 {fmtMoney(c.importe)}</span>
               </div>
             </div>;
           })}
@@ -5774,17 +5777,17 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
       </div>
       <div style={{order:11}}>
           {/* La otra cara del panel de arriba: de esas mismas cuentas (instaladas hace 25 a 119 días),
-              cuántas SÍ se pagaron. Se comparan las dos semanas de pago ya cerradas (columna V de
-              COMISIONES) y nunca la que corre: su comisión se paga hasta la semana siguiente. */}
-          {(pagosTotales.pasada>0||pagosTotales.antepasada>0)&&
+              cuántas SÍ se pagaron. Se compara la semana que corre (hoja NPPF, al día) contra la
+              pasada (columna V de COMISIONES). */}
+          {(pagosTotales.actual>0||pagosTotales.pasada>0)&&
             <PanelAcordeon
-              title={`✅ Cuentas pagadas: semana ${semanaPasadaNum} vs ${semanaAntepasadaNum} (${pagosTotales.pasada} vs ${pagosTotales.antepasada} · ${pagosTotales.pasada-pagosTotales.antepasada>=0?'+':''}${pagosTotales.pasada-pagosTotales.antepasada} · ${fmtMoney(pagosTotales.importePasada)})`}
+              title={`✅ Cuentas pagadas: semana ${semanaActualNum} vs ${semanaPasadaNum} (${pagosTotales.actual} vs ${pagosTotales.pasada} · ${pagosTotales.actual-pagosTotales.pasada>=0?'+':''}${pagosTotales.actual-pagosTotales.pasada} · ${fmtMoney(pagosTotales.importeActual)})`}
               abierto={abrirPagos} onToggle={()=>setAbrirPagos(!abrirPagos)}>
               <p style={{fontSize:12,color:'var(--dim)',marginBottom:6,lineHeight:1.45}}>
-                Semana <b>{semanaPasadaNum}</b> ({fmtDateObj(semanaPasadaIni)} al {fmtDateObj(semanaPasadaFin)}) vs semana <b>{semanaAntepasadaNum}</b> ({fmtDateObj(semanaAntepasadaIni)} al {fmtDateObj(semanaAntepasadaFin)}). La semana {semanaActualNum}, la que corre, no entra: su comisión se paga hasta la siguiente.
+                Semana <b>{semanaActualNum}</b>, la que corre ({fmtDateObj(semanaIni)} al {fmtDateObj(semanaActualFin)}), vs semana <b>{semanaPasadaNum}</b> ({fmtDateObj(semanaPasadaIni)} al {fmtDateObj(semanaPasadaFin)}). La semana {semanaActualNum} todavía no termina: lleva lo pagado hasta hoy según la hoja NPPF.
               </p>
               <p style={{fontSize:12,color:'var(--dim)',marginBottom:6,lineHeight:1.45}}>
-                Si lo cotejas contra COMISIONES: ahí esas cuentas vienen marcadas como semana <b>{vSemanaPasada}</b> y <b>{vSemanaAntepasada}</b>, porque la columna V trae la semana en que se paga la comisión, una adelante de la semana en que se pagó la cuenta.
+                Si lo cotejas contra COMISIONES: las de la semana {semanaPasadaNum} vienen marcadas como semana <b>{vSemanaPasada}</b> (la columna V trae la semana en que se paga la comisión, una adelante). Las de la semana {semanaActualNum} se toman de la hoja NPPF (dicen NORMAL y COMISIONES aún no las trae pagadas) y en COMISIONES saldrán como semana <b>{vSemanaActual}</b>.
               </p>
               {esLider?pagosPorCoach.map(c=>{
                 const key=c.coach.nombre;
@@ -5793,27 +5796,27 @@ function DashboardTab({data,setData,team,coaches,session,setTab,toast,recordsPla
                   <div onClick={()=>setExpandedCoachPago(isExp?null:key)} style={{display:'flex',justifyContent:'space-between',alignItems:'center',fontSize:13,padding:'6px 0',borderBottom:isExp?'none':'1px solid var(--border)',cursor:'pointer'}}>
                     <span style={{fontWeight:600}}>{c.coach.nombre.split(' ').slice(0,3).join(' ')}</span>
                     <span style={{display:'flex',alignItems:'center',gap:6}}>
-                      <DeltaPagos pasada={c.pasada} antepasada={c.antepasada} importe={c.importePasada}/>
+                      <DeltaPagos actual={c.actual} pasada={c.pasada} importe={c.importeActual}/>
                       <span style={{fontSize:13,color:'var(--dim)'}}>{isExp?'▲':'▼'}</span>
                     </span>
                   </div>
                   {isExp&&<div style={{background:'var(--bg)',borderRadius:6,padding:'6px 8px',marginBottom:6}}>
-                    {c.vendedores.map(({m,pasada,antepasada,importePasada})=>
+                    {c.vendedores.map(({m,actual,pasada,importeActual})=>
                       <div key={m.numEmp||m.nombre} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:6,fontSize:13,color:'var(--dim)',padding:'3px 0',borderBottom:'1px solid var(--border)'}}>
                         <span>{m.nombre.split(' ').slice(0,3).join(' ')}</span>
-                        <DeltaPagos pasada={pasada} antepasada={antepasada} importe={importePasada}/>
+                        <DeltaPagos actual={actual} pasada={pasada} importe={importeActual}/>
                       </div>
                     )}
                   </div>}
                 </div>;
-              }):pagosPorVendedorOrdenado.map(({m,pasada,antepasada,importePasada})=>
+              }):pagosPorVendedorOrdenado.map(({m,actual,pasada,importeActual})=>
                 <div key={m.numEmp||m.nombre} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:6,padding:'6px 2px',borderBottom:'1px solid var(--border)'}}>
                   <span style={{fontSize:13,fontWeight:600}}>{m.nombre.split(' ').slice(0,3).join(' ')}</span>
-                  <DeltaPagos pasada={pasada} antepasada={antepasada} importe={importePasada}/>
+                  <DeltaPagos actual={actual} pasada={pasada} importe={importeActual}/>
                 </div>
               )}
               <p style={{fontSize:12,color:'var(--dim)',marginTop:6,lineHeight:1.45}}>
-                Informativo. Se toma la semana de pago de COMISIONES (columna V) de las cuentas instaladas hace 25 a 119 días — las mismas del panel de arriba. El importe es el de la semana {semanaPasadaNum}.
+                Informativo. Son las cuentas instaladas hace 25 a 119 días — las mismas del panel de arriba. El importe es el de la semana {semanaActualNum}.
               </p>
             </PanelAcordeon>
           }
@@ -7491,7 +7494,7 @@ const MANUAL_ROLES={
         {sub:'🛒 Ventas del equipo'},
         {lista:['Toca **Semana** o **Mes**. Con **‹** ves la anterior; con **Volver** regresas a la de hoy.','🕒 dice a qué hora se tomaron los datos.','Ves **Oportunidades**, **Validadas** e **Instaladas**, y abajo el **% de avance** contra tu Plan.','El reloj 🎯 compara las instalaciones contra la meta.']},
         {sub:'Paneles que se abren al tocarlos'},
-        {lista:['❌ **Motivos de rechazo** de las oportunidades.','📦 **Instalaciones por plan**.','⏳ **Cuentas por instalar** (últimos 30 días). Las puedes mandar por WhatsApp.','💵 **ARPU** por vendedor.','💰 **Cuentas sin pagar**: instaladas hace 25 a 119 días y sin pagar. Entre más días, más urge. Se confirma con la hoja **NPPF** de la BASE: lo que ahí dice **NPPF** o **REVERSO** cuenta como no pagado, y lo que dice **NORMAL** cuenta como pagado aunque COMISIONES todavía no lo refleje (entra en la última semana). La fecha y el coach siguen saliendo de COMISIONES. Junto al plan sale **Debe $…**: lo que el cliente debe según la hoja NPPF. A la derecha, **🔒 $…**: la comisión de esa cuenta, que se libera cuando el cliente pague. La hoja se actualiza una vez al día, por la mañana.','✅ **Cuentas pagadas**: la semana pasada contra la anterior.']},
+        {lista:['❌ **Motivos de rechazo** de las oportunidades.','📦 **Instalaciones por plan**.','⏳ **Cuentas por instalar** (últimos 30 días). Las puedes mandar por WhatsApp.','💵 **ARPU** por vendedor.','💰 **Cuentas sin pagar**: instaladas hace 25 a 119 días y sin pagar. Entre más días, más urge. Se confirma con la hoja **NPPF** de la BASE: lo que ahí dice **NPPF** o **REVERSO** cuenta como no pagado, y lo que dice **NORMAL** cuenta como pagado aunque COMISIONES todavía no lo refleje (entra en la semana que corre). La fecha y el coach siguen saliendo de COMISIONES. Junto al plan sale **Debe $…**: lo que el cliente debe según la hoja NPPF. A la derecha, **💸 $…**: la comisión de esa cuenta, que se libera cuando el cliente pague. La hoja se actualiza una vez al día, por la mañana.','✅ **Cuentas pagadas**: la semana que corre contra la pasada. La que corre va con lo pagado hasta hoy (hoja NPPF), así que a principio de semana es normal que vaya abajo.']},
         {sub:'👥 La tarjeta de cada vendedor'},
         {lista:['**🎯 8/14 inst. del mes** y **🎯 2/4 inst. de la semana**: lo que lleva contra su meta. Siguen la semana y el mes que elegiste en **🛒 Ventas del equipo**.','Al final de cada una va su **💵 ARPU** (sin IVA) de ese mes o esa semana, con color: 🟢 **$480 o más** · 🟡 **$460 a $479** · 🔴 **menos de $460**. Por ejemplo: **🎯 8/14 inst. del mes · 💵 $486 🟢**.','Si no instaló nada en ese periodo no hay ARPU, y no sale.']},
         {sub:'🚦 El semáforo de tus vendedores'},
