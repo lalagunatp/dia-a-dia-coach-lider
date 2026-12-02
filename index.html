@@ -3799,7 +3799,7 @@ const CAMPO_RESULTADOS=[
   {value:'rechazo',label:'Rechazo',icono:'✖️',color:'var(--red)',fondo:'var(--rbg)'},
 ];
 const CAMPO_MOTIVOS=['Precio','Contrato vigente','Contento con su proveedor','Sin cobertura','No es el titular','Desconfianza','Cliente con adeudo','Sin tiempo','Se va a mudar','Otro'];
-const CAMPO_STREAMING=['Netflix','Disney+','Max','Prime Video','YouTube Premium','Vix','Paramount+','Apple TV+','Spotify','Crunchyroll','Otra'];
+const CAMPO_STREAMING=['Netflix','Disney+','Max','Prime Video','YouTube Premium','Vix','Paramount+','Apple TV+','DAZN','Spotify','Crunchyroll','Otra'];
 // Lo que se vendió (y lo que ya tiene un cliente de Totalplay): velocidad de la tabla del Rally,
 // paquete y apps. Para el cliente de Totalplay, la venta es un upsell o un servicio adicional.
 const CAMPO_VELOCIDADES=['80 Mb','100 Mb','150 Mb','250 Mb Veloz','350 Mb Turbo','500 Mb Sónico','1 Gb Relámpago','1.2 Gb','5 Gb','10 Gb'];
@@ -3808,7 +3808,7 @@ const CAMPO_PAQUETES=[
   {value:'doble',label:'Doble play',det:'Internet + teléfono'},
   {value:'triple',label:'Triple play',det:'Internet + teléfono + TV'},
 ];
-const CAMPO_APPS_VENTA=['Netflix','Amazon Prime','Disney+','Max','Paramount+','Vix','Bundle','Otra'];
+const CAMPO_APPS_VENTA=['Netflix','Amazon Prime','Disney+','Max','Paramount+','Vix','Apple TV+','DAZN','Bundle','Otra'];
 const CAMPO_UPSELL=[
   {value:'velocidad',label:'⚡ Subió de velocidad'},
   {value:'apps',label:'📺 Agregó apps / streaming'},
@@ -3851,11 +3851,13 @@ function limpiarContacto(x){
     if(!tp.upsell.includes('paquete'))tp.nuevoPaquete='';
     if(!tp.upsell.includes('apps'))Object.assign(tp,{apps:[],otraApp:''});
   }
-  return{...x,tp,venta:x.resultado==='venta'&&!esTotalplay(x)?{...ventaVacia(),...x.venta}:ventaVacia()};
+  return{...x,tp,venta:x.resultado==='venta'&&!esTotalplay(x)?{...ventaVacia(),...x.venta}:ventaVacia(),
+    oportunidad:x.resultado==='venta'?String(x.oportunidad||'').trim():''};
 }
 // Qué le falta a la venta de una casa (texto del aviso) o '' si está completa.
 function faltaEnVenta(x){
   if(x.resultado!=='venta')return'';
+  if(!String(x.oportunidad||'').trim())return'escribe el número de oportunidad';
   if(esTotalplay(x)){
     const t=x.tp||tpVacio();
     if(!t.upsell.length)return'marca qué se le vendió (upsell o servicio adicional)';
@@ -3878,7 +3880,7 @@ const campoVacio=()=>({tocadas:0,abiertas:0,contactos:[]});
 // que se marque sinNumero, y entonces la referencia es la obligatoria; numInt es opcional.
 // venta: lo que se vendió (casa que no es de Totalplay); tp: lo que tiene el cliente de Totalplay
 // y, si hubo venta, su upsell. aVentaHora: si pasó de Seguimiento a Venta después de guardar.
-const contactoVacio=()=>({id:uid(),proveedor:'',otroProveedor:'',pago:'',streaming:'',apps:[],otraApp:'',pagoApps:'',resultado:'',motivos:[],otroMotivo:'',lat:'',lng:'',direccion:'',hora:'',numExt:'',numInt:'',sinNumero:false,referencia:'',venta:ventaVacia(),tp:tpVacio(),aVentaHora:''});
+const contactoVacio=()=>({id:uid(),proveedor:'',otroProveedor:'',pago:'',streaming:'',apps:[],otraApp:'',pagoApps:'',resultado:'',motivos:[],otroMotivo:'',lat:'',lng:'',direccion:'',hora:'',numExt:'',numInt:'',sinNumero:false,referencia:'',venta:ventaVacia(),tp:tpVacio(),aVentaHora:'',oportunidad:''});
 // Si marcó "Otro", se muestra y se cuenta el que escribieron (las casas guardadas antes dicen solo "Otro").
 const proveedorDe=x=>x.proveedor==='Otro'&&x.otroProveedor?.trim()?x.otroProveedor.trim():x.proveedor;
 const appsDe=x=>(x.apps||[]).map(a=>a==='Otra'&&x.otraApp?.trim()?x.otraApp.trim():a);
@@ -3968,6 +3970,7 @@ function CampoResumen({campo,compacto}){
           <div style={{fontSize:14,fontWeight:600}}>🏠 {proveedorDe(x)||'—'}{numC(x.pago)>0&&<span style={{color:'var(--dim)',fontWeight:500}}> · ${numC(x.pago).toLocaleString('es-MX')}/mes</span>}</div>
           {esTotalplay(x)&&textoTieneTp(x)&&<div style={{fontSize:13,color:'var(--dim)'}}>📶 Tiene {textoTieneTp(x)}</div>}
           {x.resultado==='venta'&&textoVendido(x)&&<div style={{fontSize:13,color:'var(--green)',fontWeight:600}}>🛒 {textoVendido(x)}</div>}
+          {x.resultado==='venta'&&x.oportunidad&&<div style={{fontSize:13,color:'var(--text)',fontWeight:600}}>🔢 Oportunidad {x.oportunidad}</div>}
           {x.aVentaHora&&<div style={{fontSize:12,color:'var(--dim)'}}>🕒→✅ Pasó de seguimiento a venta a las {x.aVentaHora}</div>}
           {x.streaming==='si'&&<div style={{fontSize:13,color:'var(--dim)'}}>📺 {appsDe(x).join(', ')||'Streaming'}{numC(x.pagoApps)>0&&` · $${numC(x.pagoApps).toLocaleString('es-MX')}/mes`}</div>}
           {x.streaming==='no'&&<div style={{fontSize:13,color:'var(--dim)'}}>📺 Sin streaming</div>}
@@ -4018,9 +4021,15 @@ function DetalleVenta({x,onChange}){
   const caja={marginTop:12,padding:10,borderRadius:8,background:'var(--gbg)'};
   const falta=faltaEnVenta(x);
   const aviso=falta&&<div style={{fontSize:12,color:'var(--red)',fontWeight:600,marginTop:8}}>⚠️ {falta[0].toUpperCase()+falta.slice(1)}</div>;
+  // El número con el que se identifica al cliente: obligatorio en toda venta (también en el upsell).
+  const oportunidad=<div style={{marginBottom:10}}>
+    <div style={{...tituloCampo,color:'var(--green)'}}>🔢 NÚMERO DE OPORTUNIDAD (obligatorio)</div>
+    <Input value={x.oportunidad||''} placeholder="Número con el que se identifica al cliente" onChange={e=>onChange({oportunidad:e.target.value})} style={{background:'var(--card)',maxWidth:280}}/>
+  </div>;
   if(esTotalplay(x)){
     const t={...tpVacio(),...x.tp},set=c=>onChange({tp:{...t,...c}}),u=t.upsell||[];
     return <div style={caja}>
+      {oportunidad}
       <div style={{...tituloCampo,color:'var(--green)'}}>⬆️ ¿QUÉ SE LE VENDIÓ? <span style={{fontWeight:500}}>(upsell o servicio adicional; puedes marcar varios)</span></div>
       <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
         {CAMPO_UPSELL.map(o=>{const on=u.includes(o.value);return <ChipOpcion key={o.value} activo={on} color="var(--green)" fondo="var(--card)" onClick={()=>set({upsell:on?u.filter(k=>k!==o.value):[...u,o.value]})}>{o.label}</ChipOpcion>;})}
@@ -4043,6 +4052,7 @@ function DetalleVenta({x,onChange}){
   }
   const v={...ventaVacia(),...x.venta},set=c=>onChange({venta:{...v,...c}});
   return <div style={caja}>
+    {oportunidad}
     <div style={{...tituloCampo,color:'var(--green)'}}>🛒 ¿QUÉ SE LE VENDIÓ? — VELOCIDAD</div>
     <ChipsUna opciones={CAMPO_VELOCIDADES} valor={v.velocidad} onChange={k=>set({velocidad:k})} color="var(--green)" fondo="var(--card)"/>
     <div style={{...tituloCampo,marginTop:10}}>PAQUETE</div>
@@ -7714,7 +7724,7 @@ const MANUAL_ROLES={
         {sub:'Trabajo en campo: el recorrido'},
         {pasos:['En **Casas tocadas** usa **+** y **−** para poner cuántas puertas tocaron.','En **Abrieron** pon cuántas abrieron. Sale la **tasa de apertura**: verde 40% o más, amarillo 20% o más, rojo menos.','Toca **+ Agregar casa que abrió** por cada casa, **estando en la casa**: se toman solas la **hora** (sale junto a **🏠 Casa**, como 🕒 10:42, y no se puede cambiar), las **coordenadas** y la **dirección** del teléfono. La dirección la puedes corregir; si no se pudo obtener, escríbela tú (es obligatoria). Toca **Ver en mapa** para abrir el punto en Google Maps.','Escribe el **No. exterior** del predio, casa o local: es **obligatorio** (si el mapa lo trae, ya viene escrito; revísalo). El **No. interior** (depto., local dentro de una plaza) es opcional. Si de verdad **no tiene número**, marca **Sin número (S/N)** y escribe una **referencia** para encontrarla (por ejemplo "portón verde junto a la tienda"): entonces la obligatoria es la referencia.','Marca con quién tiene el servicio, cuánto paga, si tiene apps de streaming (cuáles y cuánto paga) y **en qué terminó**: ✅ Venta, 🕒 Seguimiento o ✖️ Rechazo.','Si fue **Rechazo**, marca el motivo (puede ser más de uno).','Si en con quién tiene el servicio, en las apps de streaming o en el motivo del rechazo marcas **Otro / Otra**, escribe **cuál es**: es obligatorio para poder guardar.','Toma la **foto con sello**: es obligatoria.']},
         {sub:'Trabajo en campo: lo que se vendió'},
-        {lista:['Si fue **✅ Venta**, marca **qué se le vendió**: la **velocidad** (80 Mb a 10 Gb) y si es **Solo internet**, **Doble play** (internet + teléfono) o **Triple play** (internet + teléfono + TV). Las dos son obligatorias. Las **aplicaciones adicionales** (Netflix, Amazon, Disney+, Max…) son opcionales.','Si la casa **ya tiene Totalplay**, sale **📶 ¿Qué tiene con Totalplay?**: marca su velocidad y si es solo internet, doble o triple (si lo sabe).','Si al cliente de Totalplay **le vendiste algo** (Venta), marca el **upsell o servicio adicional**: ⚡ subió de velocidad (y a cuál), 📺 agregó apps (cuáles), 📞 agregó TV o teléfono (a qué paquete pasó) o 📡 extensor / equipo extra. Puedes marcar varios.']},
+        {lista:['En toda **✅ Venta** (también en el upsell) escribe el **🔢 número de oportunidad**, el número con el que se identifica al cliente: es obligatorio.','Si fue **✅ Venta**, marca **qué se le vendió**: la **velocidad** (80 Mb a 10 Gb) y si es **Solo internet**, **Doble play** (internet + teléfono) o **Triple play** (internet + teléfono + TV). Las dos son obligatorias. Las **aplicaciones adicionales** (Netflix, Amazon, Disney+, Max, Apple TV+, DAZN…) son opcionales.','Si la casa **ya tiene Totalplay**, sale **📶 ¿Qué tiene con Totalplay?**: marca su velocidad y si es solo internet, doble o triple (si lo sabe).','Si al cliente de Totalplay **le vendiste algo** (Venta), marca el **upsell o servicio adicional**: ⚡ subió de velocidad (y a cuál), 📺 agregó apps (cuáles), 📞 agregó TV o teléfono (a qué paquete pasó) o 📡 extensor / equipo extra. Puedes marcar varios.']},
         {sub:'Seguimiento que se cerró el mismo día'},
         {pasos:['Si una casa quedó en **🕒 Seguimiento** y **ese mismo día** compra, entra a **💬 Hallazgos**.','Arriba sale **🕒 Seguimientos de hoy — ¿se cerró alguno?** con las casas en seguimiento de los hallazgos que guardaste hoy.','Toca **✅ Cambiar a venta** en la casa, marca qué se le vendió y toca **💾 Guardar venta**.','Se corrige el hallazgo en el teléfono y en el Sheet, y en el Historial esa casa dice **Pasó de seguimiento a venta** con la hora.']},
         {ojo:'Solo se puede el **mismo día** en que guardaste el hallazgo. Al día siguiente la casa se queda en seguimiento.'},
