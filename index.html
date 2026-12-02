@@ -7793,10 +7793,12 @@ async function leerXlsxZeus(file,onAvance){
   }
   const hojasLibro=[...wb.matchAll(/<sheet\b[^>]*>/g)].map(m=>({nombre:desescaparXML((m[0].match(/\bname="([^"]+)"/)||[])[1]||''),ruta:destino[(m[0].match(/\br:id="([^"]+)"/)||[])[1]]}));
   // Las de "Ejecucion por usuario" que no sean la 01-32 van a la 33 (si Excel abre una 34 por el
-  // límite de filas, no se pierde).
-  const aDestino=n=>ZEUS_HOJAS_XLSX.includes(n)?n:/^Ejecucion por usuario/i.test(n)?'Ejecucion por usuario 33':null;
+  // límite de filas, no se pierde). Desde la semana 48 Zeus parte el check en "Detalle CheckA" y
+  // "Detalle CheckB" (más de un millón de filas): toda hoja "Detalle Check…" se junta en una sola
+  // "Detalle Check", así el libro de Zeus y el Apps Script siguen igual.
+  const aDestino=n=>ZEUS_HOJAS_XLSX.includes(n)?n:/^Detalle Check/i.test(n)?'Detalle Check':/^Ejecucion por usuario/i.test(n)?'Ejecucion por usuario 33':null;
   const leer=hojasLibro.filter(h=>aDestino(h.nombre)&&ent[h.ruta]);
-  const faltan=ZEUS_HOJAS_XLSX.slice(0,3).filter(n=>!leer.some(h=>h.nombre===n));
+  const faltan=ZEUS_HOJAS_XLSX.slice(0,3).filter(n=>!leer.some(h=>aDestino(h.nombre)===n));
   if(faltan.length)throw new Error(`al archivo le falta${faltan.length>1?'n':''} la${faltan.length>1?'s':''} hoja${faltan.length>1?'s':''} ${faltan.map(n=>`"${n}"`).join(', ')}`);
   onAvance?.(0,'Leyendo textos del archivo…');
   const ssTxt=await textoEntradaZip(file,ent,'xl/sharedStrings.xml',fflate);
@@ -7823,26 +7825,30 @@ async function leerXlsxZeus(file,onAvance){
   const porDestino={};
   for(const h of leer){
     const dest=aDestino(h.nombre);
-    const hoja=porDestino[dest]=porDestino[dest]||{nombre:dest,encabezado:null,filas:[],total:0,colDistrito:-1};
-    let buf='',primera=true;
+    const hoja=porDestino[dest]=porDestino[dest]||{nombre:dest,encabezado:null,filas:[],total:0,fuentes:[]};
+    hoja.fuentes.push(h.nombre);
+    // Cada hoja de origen trae su propio encabezado: sus columnas se acomodan por NOMBRE al de la
+    // primera, por si la B viniera en otro orden.
+    let buf='',primera=true,cols=null,colDistrito=-1;
     const procesar=fila=>{
       if(primera){
         primera=false;
         const enc=celdas(fila);
-        if(!hoja.encabezado){
-          let ancho=enc.length;while(ancho>0&&(enc[ancho-1]==null||String(enc[ancho-1]).trim()===''))ancho--;
-          hoja.encabezado=Array.from({length:ancho},(_,i)=>enc[i]==null?'':String(enc[i]).trim());
-          hoja.colDistrito=hoja.encabezado.findIndex(x=>x.toUpperCase()==='DISTRITO');
-          if(hoja.colDistrito<0)throw new Error(`la hoja "${h.nombre}" no trae la columna Distrito`);
-        }
+        let ancho=enc.length;while(ancho>0&&(enc[ancho-1]==null||String(enc[ancho-1]).trim()===''))ancho--;
+        const propio=Array.from({length:ancho},(_,i)=>enc[i]==null?'':String(enc[i]).trim());
+        if(!hoja.encabezado)hoja.encabezado=propio;
+        const norm=x=>x.toUpperCase();
+        cols=hoja.encabezado.map(x=>propio.findIndex(y=>norm(y)===norm(x)));
+        colDistrito=propio.findIndex(x=>norm(x)==='DISTRITO');
+        if(colDistrito<0)throw new Error(`la hoja "${h.nombre}" no trae la columna Distrito`);
         return;
       }
       if(!fila.includes('<c'))return;
       hoja.total++;
       if(!fila.includes(aguja))return;
       const c=celdas(fila);
-      if(String(c[hoja.colDistrito]??'').trim().toUpperCase()!==ZEUS_DISTRITO)return;
-      hoja.filas.push(hoja.encabezado.map((_,i)=>c[i]??''));
+      if(String(c[colDistrito]??'').trim().toUpperCase()!==ZEUS_DISTRITO)return;
+      hoja.filas.push(cols.map(i=>i<0?'':c[i]??''));
     };
     await recorrerEntradaZip(file,ent[h.ruta],fflate,t=>{
       buf+=t;
@@ -7903,7 +7909,7 @@ function SubirZeus({session,onListo,onCerrar}){
     {leido&&!resultado&&<div style={{marginTop:12,fontSize:14}}>
       <div style={{fontWeight:800,marginBottom:6}}>Esto se va a guardar (leído en {leido.seg} s):</div>
       {leido.hojas.map(h=><div key={h.nombre} style={{display:'flex',justifyContent:'space-between',gap:8,padding:'4px 0',borderBottom:'1px solid var(--border)'}}>
-        <span>{h.nombre}</span><b style={{whiteSpace:'nowrap'}}>{h.filas.length.toLocaleString('es-MX')} <span style={{fontWeight:400,color:'var(--dim)'}}>de {h.total.toLocaleString('es-MX')}</span></b>
+        <span>{h.nombre}{h.fuentes?.length>1&&<span style={{color:'var(--dim)',fontSize:12}}> ({h.fuentes.join(' + ')})</span>}</span><b style={{whiteSpace:'nowrap'}}>{h.filas.length.toLocaleString('es-MX')} <span style={{fontWeight:400,color:'var(--dim)'}}>de {h.total.toLocaleString('es-MX')}</span></b>
       </div>)}
       <p style={{margin:'8px 0',color:'var(--dim)',fontSize:13}}>Último check en el archivo: <b style={{color:'var(--text)'}}>{leido.ultimoCheck?leido.ultimoCheck.toLocaleDateString('es-MX'):'—'}</b>. Revisa que sea la semana que acaba de cerrar.</p>
       {leido.hojas.some(h=>!h.filas.length)&&<p style={{color:'var(--red)',fontWeight:600,fontSize:13}}>⚠️ Alguna hoja no trae filas de {ZEUS_DISTRITO}. Revisa que sea el archivo correcto.</p>}
