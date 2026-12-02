@@ -313,6 +313,8 @@ const SEM_OPCIONES=[
 ];
 const TABS=[
   {id:'dashboard',icon:'📈',label:'Dashboard'},
+  // Provisional: se esconde sola después del 15 de enero de 2027 (ver rallyVisible).
+  {id:'rally',icon:'🎄',label:'Rally'},
   {id:'plan',icon:'📊',label:'Plan'},
   {id:'arranque',icon:'☀️',label:'Arranque'},
   {id:'permisos',icon:'📋',label:'Permisos'},
@@ -330,7 +332,7 @@ const REPORTE_COMERCIAL_URL='https://lalagunatp.github.io/informeseguimiento/#re
 // servidor les arma el equipo completo), sin capturar nada — solo Dashboard, Historial y Manual.
 const ROLES_CONSULTA=['gestor','auditor'];
 const esRolConsulta=role=>ROLES_CONSULTA.includes(role);
-const TABS_CONSULTA=['dashboard','historial','zeus','manual'];
+const TABS_CONSULTA=['dashboard','rally','historial','zeus','manual'];
 // "Trabajo fuera de ruta" y "Actividad especial" no son ausencias: el vendedor sí trabaja, solo que
 // fuera de su ruta. Por eso aparecen tanto aquí (Arranque) como en Permisos, y en los dos lados son
 // los únicos que piden el compromiso del día — el resto de motivos no tiene nada que comprometer.
@@ -1212,8 +1214,9 @@ async function enriquecerSesion({user,team,coaches,lideres,role,vacantes},token,
   const{rankEnt,rankMen}=rank;
   const{ventasByVendedor,cuentasByHomologado,asignacionesPorOS}=vtas;
   const attachVentas=m=>({...m,
-    ventas:ventasByVendedor[m.numEmp]||ventasByVendedor[m.numEmpB]||[],
-    cuentasCom:cuentasByHomologado[m.numEmp]||cuentasByHomologado[m.numEmpB]||[],
+    // numEmpAE: tercer número del vendedor (PLANTILLA col. AE), por si COMISIONES/BASE lo traen con ese.
+    ventas:ventasByVendedor[m.numEmp]||ventasByVendedor[m.numEmpB]||ventasByVendedor[m.numEmpAE]||[],
+    cuentasCom:cuentasByHomologado[m.numEmp]||cuentasByHomologado[m.numEmpB]||cuentasByHomologado[m.numEmpAE]||[],
     asignacionesPorOS,
   });
   return{
@@ -7384,6 +7387,14 @@ const MANUAL_COMUNES={
     {pasos:['Descarga el **Uso de Zeus .xlsx** completo de la semana, tal como llega (el nacional, con tablas dinámicas y todo). Debe ser **.xlsx**, no .xlsb.','Desde una **computadora**, entra a la app y toca **📲 Zeus → ⬆️ Subir archivo de Zeus de la semana**.','Elige el archivo. La app lo lee en tu computadora (alrededor de un minuto) y se queda **solo con LA LAGUNA**; las tablas dinámicas no se suben.','Revisa cuántas filas salieron de cada hoja y la fecha del **último check**: debe ser el domingo de la semana que acaba de cerrar.','Toca **Reemplazar el libro de Zeus**. En uno o dos minutos queda; la pestaña ya muestra la semana nueva para todos.']},
     {alto:'**Reemplaza todo el libro de Zeus** (misma liga) con lo que trae el archivo: sube siempre el archivo **más reciente**, que trae el año completo. Si algo falla a medias, el libro se queda como estaba.'},
   ]},
+  rally:{icon:'🎄',titulo:'Rally Conectando la Navidad 2026',cuando:'Del 2 de diciembre al 3 de enero (la sección se ve hasta el 15 de enero).',bloques:[
+    {p:'Cada paquete instalado de **Cambaceo** o **Punto de Venta** da **puntos**, y **1 punto = 1 folio** para el sorteo de la **Lotería Nacional del 6 de enero de 2027**. Premios: 🥇 **Motocicleta**, 🥈 **Pantalla de 50"** y 🥉 **Bocina** (3 por distrito para vendedores y 3 por región para coaches). Más folios = más oportunidades.'},
+    {pasos:['Toca **🎄 Rally**. Arriba ves los premios y cuántos **paquetes** y **folios** lleva tu equipo.','Elige **🧑 Vendedores** o **🏅 Coaches**. El coach suma los puntos de todo su equipo.','Con **🎄 Todo el rally** o **Sem 49, 50…** ves el acumulado o un corte semanal (lunes a domingo).','El **Líder** y el **Director** pueden elegir un líder o un coach en la lista para ver solo ese equipo. En **🏅 Coaches**, tocar un coach abre a sus vendedores.','Toca a un vendedor: sale **cada cuenta instalada**, con su plan, cómo se leyó (por ejemplo **Sónico Tv + Netflix**) y cuántos **🎟️ puntos** vale.','**📲 Enviar resultado del equipo** manda el ranking por WhatsApp. Dentro de cada vendedor, **📲 Enviar a…** le manda su detalle: plan por plan y puntos.']},
+    {sub:'De dónde salen los datos'},
+    {lista:['Por cada cuenta **manda COMISIONES**: fecha de instalación (col. K) y plan (col. L). Si la cuenta todavía no está en COMISIONES, se usa **BASE DE DATOS**: fecha (col. F) y plan (col. P). Esas salen marcadas como **"aún no en COMISIONES"**.','El canal sale de BASE DE DATOS (col. H). Cuentan solo **Cambaceo** y **Punto de Venta**.','El nombre del plan se lee por palabras: velocidad (100, 150, Veloz, Turbo, Sónico, Relámpago, 5 y 10 Gigas, o sus equivalentes de Negocios), si trae **TV** y si trae **Netflix, Amazon, Disney, Max o Bundle**. Las versiones (V1, v9), VSB, PRO y las pantallas no cambian el puntaje.','La tabla completa está en **🎟️ ¿Cuántos puntos vale cada paquete?**, abajo en la misma sección.']},
+    {ojo:'Si un plan sale como **⚠️ Plan sin identificar**, vale 0 por ahora. Aparece en la tarjeta **Planes sin identificar**: avisa para agregarlo.'},
+    {alto:'Los folios **oficiales** (0001, 0002…) los publica Totalplay la semana siguiente a cada corte, con todo el distrito. La app te dice cuántos puntos llevas, no qué número de folio te toca. Para ganar también hay que cumplir las reglas: vendedor sin segmento **Condicionado** y sin sanciones; coach con los mínimos de **Bronce** y sin sanciones.'},
+  ]},
   incidencias:{icon:'🗂️',titulo:'Reporte de incidencias',cuando:'Para saber quién faltó, llegó tarde o no estuvo, en las fechas que tú elijas.',bloques:[
     {p:'Junta las ausencias que cada coach marca en su **arranque**: faltas, retardos, vacaciones, incapacidad, permisos autorizados, descansos y otros.'},
     {pasos:['Toca **📁 Historial** y arriba elige **🗂️ Reporte de incidencias**.','**1. ¿De qué fechas?** Toca un atajo (**Esta semana**, **Semana pasada**, **Este mes**, **Mes pasado**) o pon tú la fecha de **Inicio** y la de **Fin**.','**2. ¿Qué incidencias?** Cada botón dice cuántas hay. Tócalo para quitarlo o ponerlo. **Solo faltas y retardos** deja nada más esos.','Abajo sale el reporte. Toca un **líder** para ver sus coaches, un **coach** para ver a sus vendedores y un **vendedor** para ver sus fechas.','**🖨️ Informe PDF** arma el documento con todo abierto, listo para imprimir o guardar.']},
@@ -8350,13 +8361,434 @@ function ZeusTab({session,refreshKey}){
   </div>;
 }
 
+// ═══ RALLY "CONECTANDO LA NAVIDAD 2026" (sección provisional) ═══
+// Instalaciones del 2 dic 2026 al 3 ene 2027; la pestaña se ve hasta el 15 ene 2027 y después se
+// esconde sola (rallyVisible). Cada paquete instalado vale puntos según la tabla oficial (1 punto =
+// 1 folio para el sorteo de la Lotería Nacional del 6 ene 2027). Los folios con número (0001, 0002…)
+// los asigna Totalplay con todo el distrito: aquí solo se cuentan los puntos, no se numeran.
+const RALLY_INI=new Date(2026,11,2);
+const RALLY_FIN=new Date(2027,0,3,23,59,59,999);
+const RALLY_VISIBLE_HASTA=new Date(2027,0,15,23,59,59,999);
+// Mínimo de paquetes del distrito (Cambaceo + Punto de Venta) en todo el rally.
+const RALLY_META_DISTRITO=2711;
+const rallyVisible=(d=new Date())=>d<=RALLY_VISIBLE_HASTA;
+const RALLY_PREMIOS=[
+  {medalla:'🥇',lugar:'1er lugar',premio:'Motocicleta',detalle:'Italika DT150',img:'img/rally/moto.webp',emoji:'🏍️'},
+  {medalla:'🥈',lugar:'2do lugar',premio:'Pantalla de 50"',detalle:'UHD 4K',img:'img/rally/pantalla.webp',emoji:'📺'},
+  {medalla:'🥉',lugar:'3er lugar',premio:'Bocina',detalle:'con luces LED',img:'img/rally/bocina.webp',emoji:'🔊'},
+];
+// Escalón de velocidad → [nombre residencial, nombre negocios, puntos [solo internet, con TV,
+// + Netflix/Bundle, TV + Netflix/Bundle]]. 80 Mb y 1.2 Gb no vienen en la tabla oficial: 80 vale
+// como 100 Mb y 1.2 Gb como Relámpago (decisión del distrito). 100 y 150 Mb con streaming no tienen
+// renglón propio en la tabla: valen como su plan sin streaming ("incluye sus variantes").
+const RALLY_ESCALONES={
+  80:['Plan 80 Mb','Micro 80',[1,1,1,1]],
+  100:['Plan 100 Mb','Micro 100',[1,1,1,1]],
+  150:['Plan 150 Mb','Elemental',[1,2,1,2]],
+  250:['Veloz','Esencial',[2,2,3,3]],
+  350:['Turbo','Dinámico',[2,3,3,4]],
+  500:['Sónico','Emprendedor',[3,3,4,4]],
+  1000:['Relámpago','Experto',[3,3,4,4]],
+  1200:['Plan 1.2 Gb','Plan 1.2 Gb',[3,3,4,4]],
+  5000:['Plan 5 Gb','Ejecutivo',[3,3,4,4]],
+  10000:['Plan 10 Gb','Elite',[3,3,4,4]],
+};
+// Netflix, Amazon, Disney, Max y Bundle cuentan todos como "+ Netflix / + Bundle".
+const RALLY_STREAMING=[['NETFLIX','Netflix'],['AMAZON','Amazon'],['PRIME','Amazon'],['DISNEY','Disney'],['MAX','Max'],['HBO','Max'],['PARAMOUNT','Paramount'],['VIX','ViX'],['BUNDLE','Bundle']];
+// Los nombres de plan no son exactos ("SÓNICO VSB NETFLIX 4 PANTALLAS TV V1", "MICRO 100 PRO v9",
+// "1.2 GB NETFLIX STD CON ANUNCIOS TV"…): se leen por palabras. Versión (V1, v9), VSB, PRO,
+// pantallas y "con anuncios" no cambian nada. Lo que no se reconoce vale 0 y sale marcado.
+function clasificarPlanRally(nombre){
+  const t=' '+sinAcentos(nombre).toUpperCase().replace(/\bV\d+\b/g,' ').replace(/[^A-Z0-9.]+/g,' ')+' ';
+  const r=re=>re.test(t);
+  let mb=null;
+  if(r(/\b1\.2 ?(GIGAS?|GB)\b/))mb=1200;
+  else if(r(/\b10 ?(GIGAS?|GB)\b/)||r(/\bELITE\b/))mb=10000;
+  else if(r(/\b5 ?(GIGAS?|GB)\b/)||r(/\bEJECUTIVO\b/))mb=5000;
+  else if(r(/\b(RELAMPAGO|EXPERTO)\b/)||r(/\b1000\b/))mb=1000;
+  else if(r(/\b(SONICO|EMPRENDEDOR)\b/)||r(/\b500\b/))mb=500;
+  else if(r(/\b(TURBO|DINAMICO)\b/)||r(/\b350\b/))mb=350;
+  else if(r(/\b(VELOZ|ESENCIAL)\b/)||r(/\b250\b/))mb=250;
+  else if(r(/\bELEMENTAL\b/)||r(/\b150\b/))mb=150;
+  else if(r(/\b100\b/))mb=100;
+  else if(r(/\b80\b/))mb=80;
+  if(!mb)return{mb:null,puntos:0,etiqueta:'Plan sin identificar',tv:false,streaming:''};
+  const negocio=r(/\b(MICRO|ELEMENTAL|ESENCIAL|DINAMICO|EMPRENDEDOR|EXPERTO|EJECUTIVO|ELITE)\b/);
+  const tv=r(/\bTV\b/);
+  const s=RALLY_STREAMING.find(([w])=>t.includes(' '+w+' '));
+  const streaming=s?s[1]:'';
+  const[res,neg,pts]=RALLY_ESCALONES[mb];
+  const puntos=pts[(streaming?2:0)+(tv?1:0)];
+  return{mb,puntos,tv,streaming,negocio,etiqueta:`${negocio?neg:res}${tv?' Tv':''}${streaming?' + '+streaming:''}`};
+}
+const normCuentaRally=c=>{const s=String(c||'').trim();const d=s.replace(/\D/g,'');return d||s.toUpperCase();};
+const normCanalRally=c=>sinAcentos(c).toUpperCase().trim();
+const RALLY_CANALES={'CAMBACEO':'Cambaceo','PUNTO DE VENTA':'Punto de Venta'};
+// Instalaciones del rally de un vendedor. Por cuenta: COMISIONES manda (fecha col. K, plan col. L);
+// si la cuenta todavía no está en COMISIONES, se usa BASE DE DATOS (fecha col. F, plan col. P). El
+// canal siempre sale de BASE DE DATOS (col. H) por número de cuenta; si la cuenta no aparece ahí, se
+// toma el canal con el que más vende ese vendedor. Solo cuentan Cambaceo y Punto de Venta.
+function instalacionesRally(m){
+  const bd=new Map(),canales={};
+  (m.ventas||[]).forEach(v=>{
+    const k=normCuentaRally(v.cuenta);if(k&&!bd.has(k))bd.set(k,v);
+    const c=normCanalRally(v.canal);if(c)canales[c]=(canales[c]||0)+1;
+  });
+  const canalHabitual=(Object.entries(canales).sort((a,b)=>b[1]-a[1])[0]||[''])[0];
+  const out=[],vistas=new Set();
+  const agregar=(cuenta,fecha,plan,canal,fuente)=>{
+    const c=normCanalRally(canal)||canalHabitual;
+    if(c&&!RALLY_CANALES[c])return; // Call Center, Venta Técnico, etc.
+    out.push({cuenta:String(cuenta||''),fecha,plan:String(plan||'').trim(),canal:RALLY_CANALES[c]||'',fuente,...clasificarPlanRally(plan)});
+  };
+  (m.cuentasCom||[]).forEach(c=>{
+    const k=normCuentaRally(c.cuenta);
+    if(!k||vistas.has(k))return;
+    vistas.add(k); // aunque su fecha caiga fuera del rally: la fecha de COMISIONES es la que vale
+    if(!enRango(c.fechaInstalacion,RALLY_INI,RALLY_FIN))return;
+    const v=bd.get(k);
+    agregar(c.cuenta,c.fechaInstalacion,c.plan||v?.plan,v?.canal,'COMISIONES');
+  });
+  (m.ventas||[]).forEach(v=>{
+    if(!v.activacion||!enRango(v.activacion,RALLY_INI,RALLY_FIN))return;
+    const k=normCuentaRally(v.cuenta)||('OS '+v.os);
+    if(vistas.has(k))return;
+    vistas.add(k);
+    agregar(v.cuenta||v.os,v.activacion,v.plan,v.canal,'BASE DE DATOS');
+  });
+  return out.sort((a,b)=>a.fecha-b.fecha);
+}
+// Cortes semanales de lunes a domingo (la primera semana arranca el miércoles 2 de diciembre).
+function semanasRally(){
+  const out=[];let d=startOfWeek(RALLY_INI);
+  while(d<=RALLY_FIN){
+    const fin=endOfWeek(d);
+    out.push({num:semanaISO(d),ini:d<RALLY_INI?new Date(RALLY_INI):new Date(d),fin:fin>RALLY_FIN?new Date(RALLY_FIN):fin});
+    d=new Date(d);d.setDate(d.getDate()+7);
+  }
+  return out;
+}
+const ordenRally=(a,b)=>b.pts-a.pts||b.paq-a.paq||String(a.nombre||a.m?.nombre).localeCompare(String(b.nombre||b.m?.nombre));
+const dmRally=d=>d?`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`:'';
+const medallaRally=(i,pts)=>pts>0&&i<3?['🥇','🥈','🥉'][i]:`${i+1}.`;
+const foliosTxt=n=>`${n} folio${n!==1?'s':''}`;
+const paqTxt=n=>`${n} paquete${n!==1?'s':''}`;
+function diasRestantesRally(ahora){
+  const hoy=new Date(ahora);hoy.setHours(0,0,0,0);
+  const fin=new Date(RALLY_FIN);fin.setHours(0,0,0,0);
+  return Math.round((fin-hoy)/86400000)+1; // el día de hoy cuenta
+}
+const RALLY_PIE='🎰 Sorteo: Lotería Nacional, miércoles 6 de enero de 2027. Cada punto = 1 folio: más folios, más oportunidades de ganar. 🍀';
+const RALLY_PREMIOS_TXT='🏆 *Premios:*\n🥇 🏍️ Motocicleta\n🥈 📺 Pantalla de 50"\n🥉 🔊 Bocina';
+function textoRallyEquipo(titulo,periodo,filas,corte){
+  const con=filas.filter(f=>f.paq>0),sin=filas.filter(f=>!f.paq);
+  const tope=25,lista=con.slice(0,tope);
+  const tot=filas.reduce((a,f)=>({paq:a.paq+f.paq,pts:a.pts+f.pts}),{paq:0,pts:0});
+  return [
+    '🎄✨ *RALLY CONECTANDO LA NAVIDAD 2026* ✨🎄',
+    `🎅 ${titulo}`,
+    `📅 ${periodo}${corte?` · corte ${corte}`:''}`,
+    '',
+    RALLY_PREMIOS_TXT,
+    '',
+    '📊 *Así vamos:*',
+    ...(lista.length?lista.map((f,i)=>`${medallaRally(i,f.pts)} *${nombreCorto(f.m.nombre)}* — 🎟️ ${foliosTxt(f.pts)} · 📦 ${f.paq} paq.`):['Todavía no hay instalaciones. ¡A darle! 💪']),
+    ...(con.length>tope?[`…y ${con.length-tope} más con instalaciones.`]:[]),
+    ...(sin.length&&sin.length<=15?['',`😴 Aún sin instalar: ${sin.map(f=>nombreCorto(f.m.nombre)).join(', ')}`]:sin.length?['',`😴 ${sin.length} vendedores aún sin instalar.`]:[]),
+    '',
+    `🎁 *Total:* 📦 ${paqTxt(tot.paq)} · 🎟️ ${foliosTxt(tot.pts)}`,
+    '💡 Los planes con TV y Netflix/Bundle valen hasta 4 folios. ¡Súbele al paquete! 🚀',
+    RALLY_PIE,
+  ].join('\n');
+}
+function textoRallyCoaches(titulo,periodo,filas,corte){
+  return [
+    '🎄✨ *RALLY CONECTANDO LA NAVIDAD 2026* ✨🎄',
+    `🏅 *Coaches* · ${titulo}`,
+    `📅 ${periodo}${corte?` · corte ${corte}`:''}`,
+    '',
+    RALLY_PREMIOS_TXT,
+    '',
+    '📊 *Así vamos:*',
+    ...filas.slice(0,30).map((c,i)=>`${medallaRally(i,c.pts)} *${nombreCorto(c.nombre)}* — 🎟️ ${foliosTxt(c.pts)} · 📦 ${c.paq} paq. · 👥 ${c.conInst}/${c.vend} con inst.`),
+    '',
+    '💡 El coach suma los puntos de todo su equipo.',
+    RALLY_PIE,
+  ].join('\n');
+}
+function textoRallyVendedor(f,periodo,semanas){
+  const porSem=semanas.map(s=>({s,pts:f.its.filter(i=>enRango(i.fecha,s.ini,s.fin)).reduce((a,i)=>a+i.puntos,0)})).filter(x=>x.pts);
+  const sinId=f.its.filter(i=>!i.mb);
+  return [
+    '🎄✨ *RALLY CONECTANDO LA NAVIDAD 2026* ✨🎄',
+    `👤 *${f.m.nombre}*`,
+    `📅 ${periodo}`,
+    `📦 ${paqTxt(f.paq)} instalado${f.paq!==1?'s':''} · 🎟️ *${foliosTxt(f.pts)}*`,
+    ...(porSem.length>1?[`🗓️ Por semana: ${porSem.map(x=>`S${x.s.num}: ${x.pts}`).join(' · ')}`]:[]),
+    '',
+    ...(f.its.length?['🧾 *Tus instalaciones:*',...f.its.flatMap(i=>[
+      `📅 ${dmRally(i.fecha)} · Cta ${i.cuenta}`,
+      `   📡 ${i.plan||'Sin plan'}`,
+      i.mb?`   ➡️ ${i.etiqueta} = *${foliosTxt(i.puntos)}* ${'🎟️'.repeat(i.puntos)}`:'   ⚠️ Plan sin identificar (en revisión)',
+    ])]:['Todavía no tienes instalaciones en el rally. ¡Hoy es buen día para la primera! 💪']),
+    ...(sinId.length?['',`⚠️ ${sinId.length} plan${sinId.length!==1?'es':''} sin identificar: no suma${sinId.length!==1?'n':''} hasta revisarlo.`]:[]),
+    '',
+    RALLY_PREMIOS_TXT,
+    '',
+    '💡 Con TV y Netflix/Bundle cada instalación vale hasta 4 folios. 🚀',
+    RALLY_PIE,
+  ].join('\n');
+}
+const RALLY_COLOR_PTS=['#9ca3af','#64748b','#0284c7','#7c3aed','#d97706'];
+function ChipPuntos({n,ok=true}){
+  if(!ok)return <span style={{fontSize:12,fontWeight:800,padding:'2px 8px',borderRadius:999,background:'var(--rbg)',color:'var(--red)',whiteSpace:'nowrap'}}>⚠️ 0</span>;
+  return <span style={{fontSize:12,fontWeight:800,padding:'2px 8px',borderRadius:999,background:RALLY_COLOR_PTS[n]||'#d97706',color:'#fff',whiteSpace:'nowrap'}}>🎟️ {n}</span>;
+}
+function BotonWhatsRally({texto,children,chico}){
+  return <a href={whatsappUrl(texto)} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}
+    style={{display:'inline-flex',alignItems:'center',gap:6,padding:chico?'6px 12px':'9px 14px',borderRadius:8,background:'#25D366',color:'#fff',fontSize:chico?13:14,fontWeight:700,textDecoration:'none'}}>
+    📲 {children}
+  </a>;
+}
+function TablaPuntosRally(){
+  const th={padding:'6px 4px',fontSize:11,fontWeight:800,color:'var(--dim)',textAlign:'center',lineHeight:1.2};
+  const td={padding:'6px 4px',textAlign:'center'};
+  return <div style={{overflowX:'auto'}}>
+    <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+      <thead><tr style={{borderBottom:'2px solid var(--border)'}}>
+        <th style={{...th,textAlign:'left'}}>Residencial / Negocios</th><th style={th}>Solo internet</th><th style={th}>📺 Con TV</th><th style={th}>🍿 + Netflix / Bundle</th><th style={th}>📺🍿 TV + Netflix / Bundle</th>
+      </tr></thead>
+      <tbody>{Object.entries(RALLY_ESCALONES).filter(([mb])=>mb!=='80'&&mb!=='1200').map(([mb,[res,neg,p]])=><tr key={mb} style={{borderBottom:'1px solid var(--border)'}}>
+        <td style={{padding:'6px 4px'}}><b>{res}</b> <span style={{color:'var(--dim)'}}>/ {neg}</span><div style={{fontSize:11,color:'var(--dim)'}}>{Number(mb)>=5000?`${mb/1000} Gb`:`${mb} Mb`}</div></td>
+        {p.map((n,i)=><td key={i} style={td}><ChipPuntos n={n}/></td>)}
+      </tr>)}</tbody>
+    </table>
+    <p style={{fontSize:12,color:'var(--dim)',margin:'8px 0 0',lineHeight:1.4}}>
+      Incluye sus variantes (V1, v9, VSB, PRO, 2 o 4 pantallas, con anuncios). Amazon, Disney y Max cuentan como Bundle.
+      80 Mb (y Micro 80) vale 1, igual que 100 Mb. 1.2 Gb vale igual que Relámpago. 100 y 150 Mb con Netflix/Bundle valen igual que sin él.
+    </p>
+  </div>;
+}
+function RallyTab({session,team,coaches}){
+  const role=session.role;
+  const esDistrito=role==='director'||esRolConsulta(role);
+  const[vista,setVista]=useState('vendedores');
+  const[filtro,setFiltro]=useState('todos');
+  const[semana,setSemana]=useState('todo');
+  const[abierto,setAbierto]=useState(null);
+  const[verTabla,setVerTabla]=useState(false);
+  const semanas=useMemo(semanasRally,[]);
+  const ahora=new Date();
+  const vendedores=useMemo(()=>(team||[]).filter(m=>isVendedor(m.posicion)).map(m=>({m,items:instalacionesRally(m)})),[team]);
+  const liderDeCoach=useMemo(()=>{const x={};(coaches||[]).forEach(c=>{x[c.nombre]=c.reportaA||'';});return x;},[coaches]);
+  const nombresCoach=useMemo(()=>{
+    const s=new Set((coaches||[]).filter(c=>isCoach(c.posicion)).map(c=>c.nombre));
+    vendedores.forEach(v=>{if(v.m.reportaA)s.add(v.m.reportaA);});
+    return[...s].sort();
+  },[coaches,vendedores]);
+  const lideres=esDistrito?[...new Set(nombresCoach.map(c=>liderDeCoach[c]).filter(Boolean))].sort():[];
+  const varios=nombresCoach.length>1;
+  const sem=semanas.find(s=>String(s.num)===semana);
+  const filas=useMemo(()=>{
+    const enFiltro=m=>filtro==='todos'||(filtro.startsWith('C:')?m.reportaA===filtro.slice(2):liderDeCoach[m.reportaA]===filtro.slice(2));
+    return vendedores.filter(v=>enFiltro(v.m)).map(v=>{
+      const its=sem?v.items.filter(i=>enRango(i.fecha,sem.ini,sem.fin)):v.items;
+      return{...v,its,paq:its.length,pts:its.reduce((s,i)=>s+i.puntos,0)};
+    }).sort(ordenRally);
+  },[vendedores,filtro,sem,liderDeCoach]);
+  const filasCoach=useMemo(()=>{
+    const g={};
+    filas.forEach(f=>{const k=f.m.reportaA||'Sin coach';
+      const x=g[k]=g[k]||{nombre:k,lider:liderDeCoach[k]||'',paq:0,pts:0,vend:0,conInst:0};
+      x.paq+=f.paq;x.pts+=f.pts;x.vend++;if(f.paq)x.conInst++;});
+    return Object.values(g).sort(ordenRally);
+  },[filas,liderDeCoach]);
+  const tot=filas.reduce((a,f)=>({paq:a.paq+f.paq,pts:a.pts+f.pts,con:a.con+(f.paq?1:0)}),{paq:0,pts:0,con:0});
+  const totalDistrito=useMemo(()=>vendedores.reduce((s,v)=>s+v.items.length,0),[vendedores]);
+  const sinId=useMemo(()=>{const x={};filas.forEach(f=>f.its.forEach(i=>{if(!i.mb){const k=i.plan||'(vacío)';x[k]=(x[k]||0)+1;}}));return Object.entries(x).sort((a,b)=>b[1]-a[1]);},[filas]);
+  const periodo=sem?`Semana ${sem.num} (${etiquetaSemana(sem.ini,sem.fin,2026)})`:'Del 2 de diciembre al 3 de enero';
+  const gen=session.ventasGenerado?new Date(session.ventasGenerado):null;
+  const corte=gen&&!isNaN(gen)?`${dmRally(gen)} ${gen.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}`:'';
+  const titulo=filtro==='todos'
+    ?(esDistrito?'Distrito La Laguna':`Equipo de ${nombreCorto(session.user?.nombre)}`)
+    :filtro.startsWith('C:')?`Equipo de ${nombreCorto(filtro.slice(2))}`:`Líder ${nombreCorto(filtro.slice(2))}`;
+  const dias=diasRestantesRally(ahora);
+  const estado=ahora<RALLY_INI?'🚀 Arranca el miércoles 2 de diciembre'
+    :ahora<=RALLY_FIN?`⏳ ${dias===1?'¡Último día!':`Faltan ${dias} días`}`
+    :'🏁 Rally cerrado · esperando el sorteo';
+  const chip=(act)=>({padding:'6px 11px',borderRadius:999,border:`1.5px solid ${act?'var(--accent)':'var(--border)'}`,background:act?'var(--accent)':'var(--card)',color:act?'#fff':'var(--text)',fontSize:13,fontWeight:700,cursor:'pointer',whiteSpace:'nowrap'});
+  const semanaActual=semanas.find(s=>enRango(ahora,s.ini,s.fin));
+
+  return <div>
+    {/* Encabezado */}
+    <div className="anim" style={{position:'relative',overflow:'hidden',borderRadius:16,marginBottom:14,padding:'18px 18px 16px',color:'#fff',
+      background:'linear-gradient(135deg,#0b5574 0%,#0c3d56 55%,#5b1747 120%)',boxShadow:'0 6px 18px rgba(12,61,86,.25)'}}>
+      <span aria-hidden style={{position:'absolute',top:8,left:'48%',fontSize:16,opacity:.25}}>❄️</span>
+      <span aria-hidden style={{position:'absolute',top:52,left:'62%',fontSize:11,opacity:.3}}>❄️</span>
+      <span aria-hidden style={{position:'absolute',bottom:12,left:'40%',fontSize:13,opacity:.2}}>❄️</span>
+      <img src="img/rally/arbol.webp" alt="" aria-hidden decoding="async"
+        style={{position:'absolute',right:-6,bottom:-14,height:158,pointerEvents:'none',filter:'drop-shadow(0 4px 10px rgba(0,0,0,.35))'}}/>
+      <div style={{maxWidth:'68%',position:'relative'}}>
+        <div style={{fontSize:12,fontWeight:800,letterSpacing:3,opacity:.85}}>🎄 RALLY</div>
+        <h2 style={{fontSize:24,fontWeight:900,lineHeight:1.15,margin:'2px 0 4px'}}>Conectando la Navidad 2026</h2>
+        <div style={{fontSize:14,fontStyle:'italic',opacity:.9,marginBottom:10}}>“La mejor temporada se vive en Totalplay”</div>
+        <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+          {['📅 2 dic – 3 ene',estado,'🎰 Sorteo 6 ene 2027'].map(t=><span key={t} style={{fontSize:12,fontWeight:700,padding:'4px 9px',borderRadius:999,background:'rgba(255,255,255,.16)',border:'1px solid rgba(255,255,255,.25)'}}>{t}</span>)}
+        </div>
+      </div>
+    </div>
+
+    {/* Premios */}
+    <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:10,marginBottom:14}}>
+      {RALLY_PREMIOS.map(p=><div key={p.premio} className="anim" style={{position:'relative',borderRadius:14,padding:'10px 8px 10px',textAlign:'center',color:'#1f2937',
+        background:'radial-gradient(circle at 50% 38%,#ffffff 0%,#f3f8fb 60%,#e3eef4 100%)',border:'1px solid #d6e4ec',boxShadow:'0 2px 8px rgba(0,0,0,.06)'}}>
+        <span style={{position:'absolute',top:6,left:8,fontSize:22}}>{p.medalla}</span>
+        <div style={{height:92,display:'flex',alignItems:'center',justifyContent:'center',marginBottom:6}}>
+          <img src={p.img} alt={p.premio} loading="lazy" decoding="async" style={{maxHeight:92,maxWidth:'100%',objectFit:'contain',filter:'drop-shadow(0 4px 6px rgba(0,0,0,.18))'}}/>
+        </div>
+        <div style={{fontSize:11,fontWeight:800,color:'#7a1f5c',textTransform:'uppercase',letterSpacing:.5}}>{p.lugar}</div>
+        <div style={{fontSize:15,fontWeight:900,lineHeight:1.2}}>{p.premio}</div>
+        <div style={{fontSize:12,color:'#64748b'}}>{p.detalle}</div>
+      </div>)}
+    </div>
+
+    {/* Cómo funciona + totales */}
+    <Card>
+      <p style={{fontSize:14,lineHeight:1.5,margin:'0 0 12px'}}>
+        Cada paquete instalado de <b>Cambaceo</b> o <b>Punto de Venta</b> da <b>puntos</b>, y <b>1 punto = 1 folio</b> para el sorteo de la Lotería Nacional.
+        Hay <b>3 premios por distrito</b> para vendedores y <b>3 por región</b> para coaches. <b>Más folios, más oportunidades.</b> 🍀
+      </p>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8}}>
+        {[['📦',tot.paq,'paquetes','var(--accent)'],['🎟️',tot.pts,'folios','#d97706'],['👥',`${tot.con}/${filas.length}`,'vendedores con inst.','var(--green)']].map(([ic,v,l,c])=>
+          <div key={l} style={{textAlign:'center',padding:'10px 4px',borderRadius:10,background:'var(--bg)'}}>
+            <div style={{fontSize:24,fontWeight:900,color:c,lineHeight:1.1}}>{ic} {v}</div>
+            <div style={{fontSize:12,color:'var(--dim)',fontWeight:600}}>{l}</div>
+          </div>)}
+      </div>
+      {esDistrito?<div style={{marginTop:12}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:8,marginBottom:4}}>
+          <span style={{fontSize:14,fontWeight:700}}>🎯 Mínimo del distrito</span>
+          <span style={{whiteSpace:'nowrap'}}><b style={{fontSize:18}}>{totalDistrito.toLocaleString('es-MX')}</b> <span style={{color:'var(--dim)',fontSize:13}}>de {RALLY_META_DISTRITO.toLocaleString('es-MX')} · {Math.round(totalDistrito*100/RALLY_META_DISTRITO)}%</span></span>
+        </div>
+        <BarraAvance n={Math.min(totalDistrito,RALLY_META_DISTRITO)} de={RALLY_META_DISTRITO} color={totalDistrito>=RALLY_META_DISTRITO?'var(--green)':'#d97706'}/>
+        <div style={{fontSize:12,color:'var(--dim)',marginTop:3}}>Paquetes de Cambaceo + Punto de Venta del distrito, del 2 dic al 3 ene{totalDistrito<RALLY_META_DISTRITO?` · faltan ${(RALLY_META_DISTRITO-totalDistrito).toLocaleString('es-MX')}`:' · ✅ cumplido'}.</div>
+      </div>
+      :<p style={{fontSize:12,color:'var(--dim)',margin:'10px 0 0'}}>🎯 Mínimo del distrito: {RALLY_META_DISTRITO.toLocaleString('es-MX')} paquetes de Cambaceo + Punto de Venta. Tu equipo aporta {totalDistrito.toLocaleString('es-MX')}.</p>}
+      {session.cargandoDatos&&<p style={{fontSize:13,color:'var(--accent)',fontWeight:600,margin:'10px 0 0'}}>⏳ Cargando las instalaciones del equipo…</p>}
+      {session.avisoDatos&&<p style={{fontSize:13,color:'var(--red)',fontWeight:600,margin:'10px 0 0'}}>⚠️ No se pudieron cargar las ventas: los números salen en cero por eso. Toca 🔄.</p>}
+      {corte&&<p style={{fontSize:12,color:'var(--dim)',textAlign:'center',margin:'10px 0 0'}}>Datos de la BASE al {corte} · fuente: COMISIONES y BASE DE DATOS</p>}
+    </Card>
+
+    {/* Filtros */}
+    <Card>
+      <div style={{display:'flex',gap:6,marginBottom:10}}>
+        {[['vendedores','🧑 Vendedores'],['coaches','🏅 Coaches']].map(([k,l])=><button key={k} onClick={()=>{setVista(k);setAbierto(null);}} aria-pressed={vista===k} style={{...chip(vista===k),flex:1,fontSize:14,padding:'8px 10px'}}>{l}</button>)}
+      </div>
+      <div style={{display:'flex',gap:6,overflowX:'auto',paddingBottom:4,marginBottom:varios?10:0}}>
+        <button onClick={()=>{setSemana('todo');setAbierto(null);}} aria-pressed={semana==='todo'} style={chip(semana==='todo')}>🎄 Todo el rally</button>
+        {semanas.map(s=><button key={s.num} onClick={()=>{setSemana(String(s.num));setAbierto(null);}} aria-pressed={semana===String(s.num)} style={chip(semana===String(s.num))}
+          title={etiquetaSemana(s.ini,s.fin,2026)}>Sem {s.num}{semanaActual===s?' · en curso':''}</button>)}
+      </div>
+      {varios&&<select value={filtro} onChange={e=>{setFiltro(e.target.value);setAbierto(null);}}
+        style={{width:'100%',padding:'9px 10px',borderRadius:8,border:'1.5px solid var(--border)',background:'var(--input)',color:'var(--text)',fontSize:14}}>
+        <option value="todos">{esDistrito?'Todo el distrito':'Todos mis equipos'}</option>
+        {lideres.length>0&&<optgroup label="Por líder">{lideres.map(l=><option key={l} value={'L:'+l}>⭐ {l}</option>)}</optgroup>}
+        <optgroup label="Por coach">{nombresCoach.map(c=><option key={c} value={'C:'+c}>🏅 {c}</option>)}</optgroup>
+      </select>}
+      <p style={{fontSize:12,color:'var(--dim)',margin:'8px 0 0'}}>{periodo}{sem?' · los folios de cada semana se publican la semana siguiente':''}</p>
+    </Card>
+
+    {vista==='vendedores'?<Card title={`🧑 Vendedores · ${titulo}`}>
+      <div style={{marginBottom:10}}><BotonWhatsRally texto={textoRallyEquipo(titulo,periodo,filas,corte)}>Enviar resultado del equipo</BotonWhatsRally></div>
+      {filas.length===0&&<p style={{fontSize:14,color:'var(--dim)'}}>No hay vendedores en esta vista.</p>}
+      {filas.map((f,i)=>{const ab=abierto===f.m.nombre;const sinIdV=f.its.filter(x=>!x.mb).length;
+        return <div key={f.m.numEmp||f.m.nombre} style={{borderBottom:'1px solid var(--border)'}}>
+          <button onClick={()=>setAbierto(ab?null:f.m.nombre)} aria-expanded={ab}
+            style={{display:'flex',alignItems:'center',gap:10,width:'100%',padding:'10px 2px',background:'none',border:'none',textAlign:'left',cursor:'pointer',color:'var(--text)',opacity:f.paq?1:.6}}>
+            <span style={{width:30,textAlign:'center',fontSize:f.pts>0&&i<3?24:15,fontWeight:800,flexShrink:0,color:'var(--dim)'}}>{medallaRally(i,f.pts)}</span>
+            <span style={{flex:1,minWidth:0}}>
+              <span style={{display:'block',fontSize:15,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{nombreCorto(f.m.nombre)}</span>
+              <span style={{display:'block',fontSize:12,color:'var(--dim)'}}>
+                {varios&&f.m.reportaA?`🏅 ${nombreCorto(f.m.reportaA)} · `:''}📦 {paqTxt(f.paq)}{sinIdV?` · ⚠️ ${sinIdV} sin identificar`:''}
+              </span>
+            </span>
+            <span style={{textAlign:'right',flexShrink:0}}>
+              <span style={{display:'block',fontSize:22,fontWeight:900,color:f.pts?'#d97706':'var(--dim)',lineHeight:1}}>{f.pts}</span>
+              <span style={{fontSize:11,color:'var(--dim)',fontWeight:700}}>🎟️ folios</span>
+            </span>
+            <span style={{flexShrink:0,color:'var(--dim)',fontSize:18,transform:ab?'rotate(90deg)':'none',transition:'transform .15s'}}>›</span>
+          </button>
+          {ab&&<div style={{padding:'2px 4px 12px 40px'}}>
+            {!sem&&f.items.length>0&&<div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:8}}>
+              {semanas.map(s=>{const its=f.items.filter(x=>enRango(x.fecha,s.ini,s.fin));const p=its.reduce((a,x)=>a+x.puntos,0);
+                return <span key={s.num} style={{fontSize:12,padding:'3px 8px',borderRadius:8,background:p?'var(--accent-light)':'var(--bg)',color:p?'var(--accent)':'var(--dim)',fontWeight:700}}>S{s.num}: {p} 🎟️</span>;})}
+            </div>}
+            {f.its.length===0&&<p style={{fontSize:13,color:'var(--dim)',margin:'0 0 8px'}}>Sin instalaciones en este periodo.</p>}
+            {f.its.map((x,j)=><div key={j} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderTop:j?'1px dashed var(--border)':'none'}}>
+              <span style={{flex:1,minWidth:0}}>
+                <span style={{display:'block',fontSize:13,fontWeight:800}}>{x.mb?x.etiqueta:'⚠️ Plan sin identificar'}</span>
+                <span style={{display:'block',fontSize:12,color:'var(--dim)',overflowWrap:'anywhere'}}>{x.plan||'Sin plan'}</span>
+                <span style={{display:'block',fontSize:11,color:'var(--dim)'}}>📅 {dmRally(x.fecha)} · Cta {x.cuenta}{x.canal?` · ${x.canal==='Cambaceo'?'🚪':'🏪'} ${x.canal}`:''}{x.fuente==='BASE DE DATOS'?' · aún no en COMISIONES':''}</span>
+              </span>
+              <ChipPuntos n={x.puntos} ok={!!x.mb}/>
+            </div>)}
+            <div style={{marginTop:8}}><BotonWhatsRally chico texto={textoRallyVendedor(f,periodo,semanas)}>Enviar a {nombreCorto(f.m.nombre).split(' ').slice(-1)[0]}</BotonWhatsRally></div>
+          </div>}
+        </div>;})}
+    </Card>
+    :<Card title={`🏅 Coaches · ${titulo}`}>
+      <p style={{fontSize:13,color:'var(--dim)',margin:'0 0 10px'}}>El coach suma los puntos de todo su equipo. Para ganar también debe cumplir los indicadores mínimos de Bronce al cierre de diciembre y no tener sanciones.</p>
+      <div style={{marginBottom:10}}><BotonWhatsRally texto={textoRallyCoaches(titulo,periodo,filasCoach,corte)}>Enviar ranking de coaches</BotonWhatsRally></div>
+      {filasCoach.map((c,i)=><button key={c.nombre} onClick={()=>{setFiltro('C:'+c.nombre);setVista('vendedores');setAbierto(null);}}
+        style={{display:'flex',alignItems:'center',gap:10,width:'100%',padding:'10px 2px',background:'none',border:'none',borderBottom:'1px solid var(--border)',textAlign:'left',cursor:'pointer',color:'var(--text)'}}>
+        <span style={{width:30,textAlign:'center',fontSize:c.pts>0&&i<3?24:15,fontWeight:800,flexShrink:0,color:'var(--dim)'}}>{medallaRally(i,c.pts)}</span>
+        <span style={{flex:1,minWidth:0}}>
+          <span style={{display:'block',fontSize:15,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{nombreCorto(c.nombre)}</span>
+          <span style={{display:'block',fontSize:12,color:'var(--dim)'}}>{esDistrito&&c.lider?`⭐ ${nombreCorto(c.lider)} · `:''}📦 {paqTxt(c.paq)} · 👥 {c.conInst}/{c.vend} con inst.</span>
+        </span>
+        <span style={{textAlign:'right',flexShrink:0}}>
+          <span style={{display:'block',fontSize:22,fontWeight:900,color:c.pts?'#d97706':'var(--dim)',lineHeight:1}}>{c.pts}</span>
+          <span style={{fontSize:11,color:'var(--dim)',fontWeight:700}}>🎟️ folios</span>
+        </span>
+        <span style={{flexShrink:0,color:'var(--dim)',fontSize:18}}>›</span>
+      </button>)}
+      {filasCoach.length===0&&<p style={{fontSize:14,color:'var(--dim)'}}>No hay coaches en esta vista.</p>}
+    </Card>}
+
+    {sinId.length>0&&<Card title="⚠️ Planes sin identificar">
+      <p style={{fontSize:13,color:'var(--dim)',margin:'0 0 8px'}}>Estos nombres de plan no se reconocieron y por ahora valen 0 puntos. Avisa para agregarlos.</p>
+      {sinId.map(([p,n])=><div key={p} style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:13,padding:'4px 0',borderBottom:'1px solid var(--border)'}}><span style={{overflowWrap:'anywhere'}}>{p}</span><b>{n}</b></div>)}
+    </Card>}
+
+    <Card>
+      <button onClick={()=>setVerTabla(v=>!v)} aria-expanded={verTabla}
+        style={{display:'flex',justifyContent:'space-between',alignItems:'center',width:'100%',background:'none',border:'none',padding:0,cursor:'pointer',color:'var(--text)'}}>
+        <span style={{fontSize:16,fontWeight:700}}>🎟️ ¿Cuántos puntos vale cada paquete?</span>
+        <span style={{color:'var(--dim)',fontSize:20,transform:verTabla?'rotate(90deg)':'none',transition:'transform .15s'}}>›</span>
+      </button>
+      {verTabla&&<div style={{marginTop:12}}><TablaPuntosRally/></div>}
+    </Card>
+
+    <Card title="📜 Reglas para ganar">
+      <ul style={{margin:0,paddingLeft:20,fontSize:14,lineHeight:1.55}}>
+        <li>Cuentan las instalaciones del <b>2 de diciembre de 2026 al 3 de enero de 2027</b>, con cortes semanales de lunes a domingo.</li>
+        <li><b>Vendedor:</b> 3 premios por distrito. No estar en segmento <b>Condicionado</b> al cierre de diciembre y no tener sanciones administrativas.</li>
+        <li><b>Coach:</b> 3 premios por región. Cumplir los indicadores mínimos de <b>Bronce</b> al cierre de diciembre y no tener sanciones.</li>
+        <li>El distrito debe cumplir su mínimo de <b>{RALLY_META_DISTRITO.toLocaleString('es-MX')} paquetes</b>.</li>
+        <li>Si el folio ganador no cumple o es de alguien que causó baja, el premio pasa al siguiente folio ganador.</li>
+        <li>Los folios oficiales (0001, 0002…) los publica Totalplay la semana siguiente a cada corte. Aquí ves los <b>puntos</b> que llevas, que son tus folios.</li>
+      </ul>
+    </Card>
+  </div>;
+}
+
 function ManualTab({rolPropio}){
   const[nivel,setNivel]=useState(MANUAL_ROLES[rolPropio]?rolPropio:'coach');
   const[abierta,setAbierta]=useState(null);
   const guia=MANUAL_ROLES[nivel];
   const propias=guia.secciones==='consulta'?MANUAL_CONSULTA:guia.secciones;
   const C=MANUAL_COMUNES;
-  const lecciones=[C.entrar,C.pantalla,...propias,C.semaforo,C.historial,C.zeus,
+  const lecciones=[C.entrar,C.pantalla,...propias,...(rallyVisible()?[C.rally]:[]),C.semaforo,C.historial,C.zeus,
     ...(['lider','director','gestor'].includes(nivel)?[C.incidencias]:[]),C.colores,C.senal,C.palabras];
   const cambiarNivel=n=>{setNivel(n);setAbierta(null);};
   return <div>
@@ -8574,7 +9006,8 @@ function MainApp({session:sesionRecibida,setSession,onLogout,sessionBase,vistas,
   const hasCie=todayRecs.some(r=>r.type==='cierre');
   const roleLabels={coach:'🏅 Coach',lider:'⭐ Líder',director:'👔 Director',gestor:'🧑‍💼 Gestor CH',auditor:'🔎 Auditor'};
   // Solo consulta: Dashboard e Historial
-  const tabsVisibles=esRolConsulta(role)?TABS.filter(t=>TABS_CONSULTA.includes(t.id)):TABS;
+  const tabsVisibles=(esRolConsulta(role)?TABS.filter(t=>TABS_CONSULTA.includes(t.id)):TABS)
+    .filter(t=>t.id!=='rally'||rallyVisible());
 
   // Botón flotante "Actualizar información" (todos los roles): re-trae ranking/ventas/cuentas del
   // equipo y fuerza a Arranque/Plan/Permisos a releer el historial del Sheet sin recargar la app.
@@ -8758,7 +9191,7 @@ function MainApp({session:sesionRecibida,setSession,onLogout,sessionBase,vistas,
   // con poca altura) y desde 1024 px de ancho (tablet acostada, laptop): las secciones pasan a una
   // barra lateral para dejarle toda la altura al contenido. Dashboard e Historial aprovechan el ancho;
   // los formularios de captura se quedan a un ancho cómodo de leer y llenar.
-  const anchoContenido=tab==='dashboard'||tab==='historial'||tab==='zeus'?'ancho-amplio':'ancho-angosto';
+  const anchoContenido=tab==='dashboard'||tab==='historial'||tab==='zeus'||tab==='rally'?'ancho-amplio':'ancho-angosto';
   // Con la barra fija se puede cambiar de sección estando a media página: la nueva sección se
   // abre desde su inicio, no a la altura en que iba la anterior.
   const contenidoRef=useRef(null);
@@ -8860,6 +9293,7 @@ function MainApp({session:sesionRecibida,setSession,onLogout,sessionBase,vistas,
           {tab==='feedback'&&<FeedbackTab data={data} setData={setData} team={allTeam} toast={toast} session={session} refreshKey={refreshKey} compromisos={compromisos} recordsSemaforo={recordsSemaforo}/>}
           {tab==='historial'&&<HistorialTab data={data} session={session} refreshKey={refreshKey} seguimientos={seguimientos}/>}
           {tab==='zeus'&&<ZeusTab session={session} refreshKey={refreshKey}/>}
+          {tab==='rally'&&rallyVisible()&&<RallyTab session={session} team={team} coaches={coaches}/>}
           {/* El puesto propio (no el de la vista prestada): el manual abre en el de quien entró. */}
           {tab==='manual'&&<ManualTab rolPropio={sessionBase?.role||role}/>}
         </div></div>
