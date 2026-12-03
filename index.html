@@ -7628,6 +7628,9 @@ const MANUAL_COMUNES={
   rally:{icon:'🎄',titulo:'Rally Conectando la Navidad 2026',cuando:'Del 2 de diciembre al 3 de enero (la sección se ve hasta el 15 de enero).',bloques:[
     {p:'Cada paquete instalado de **Cambaceo** o **Punto de Venta** da **puntos**, y **1 punto = 1 folio** para el sorteo de la **Lotería Nacional del 6 de enero de 2027**. Premios: 🥇 **Motocicleta**, 🥈 **Pantalla de 50"** y 🥉 **Bocina** (3 por distrito para vendedores y 3 por región para coaches). Más folios = más oportunidades.'},
     {pasos:['Toca **🎄 Rally**. Arriba ves los premios y cuántos **paquetes** y **folios** lleva tu equipo.','Elige **🧑 Vendedores** o **🏅 Coaches**. El coach suma los puntos de todo su equipo.','Con **🎄 Todo el rally** o **Sem 49, 50…** ves el acumulado o un corte semanal (lunes a domingo).','El **Líder** y el **Director** pueden elegir un líder o un coach en la lista para ver solo ese equipo. En **🏅 Coaches**, tocar un coach abre a sus vendedores.','Toca a un vendedor: sale **cada cuenta instalada**, con su plan, cómo se leyó (por ejemplo **Sónico Tv + Netflix**) y cuántos **🎟️ puntos** vale.','**📲 Enviar resultado del equipo** manda el ranking por WhatsApp. Dentro de cada vendedor, **📲 Enviar a…** le manda su detalle: plan por plan y puntos.']},
+    {sub:'🚧 Piso para entrar al sorteo'},
+    {lista:['**Vendedor:** al menos **11 instalaciones** y **$5,720 de ingreso** en todo el rally (2 dic – 3 ene). Tienen que cumplirse **las dos**.','**Coach:** su equipo debe sumar al menos **77 instalaciones** y **$40,040 de ingreso** en todo el rally.','**Ingreso** = suma de la **col. S de BASE DE DATOS** de esas instalaciones, **sin IVA** (÷ 1.16).','Cada vendedor y coach trae su **✅ Piso** o **🚧 Piso** con cuánto lleva y cuánto le falta. Al abrir a un vendedor salen las dos barras y el ingreso de cada cuenta. El piso siempre cuenta **todo el rally**, aunque estés viendo una semana.','Los mensajes de WhatsApp ya incluyen el piso: el del equipo marca ✅/🚧 a cada vendedor, y el de cada vendedor le dice cuánto le falta.']},
+    {ojo:'Quien **cierre diciembre como Condicionado** queda **fuera del sorteo**, aunque tenga el piso. La app marca **⚠️ Condicionado** a quien hoy está en ese segmento, para avisarle a tiempo.'},
     {sub:'De dónde salen los datos'},
     {lista:['Por cada cuenta **manda COMISIONES**: fecha de instalación (col. K) y plan (col. L). Si la cuenta todavía no está en COMISIONES, se usa **BASE DE DATOS**: fecha (col. F) y plan (col. P). Esas salen marcadas como **"aún no en COMISIONES"**.','El canal sale de BASE DE DATOS (col. H). Cuentan solo **Cambaceo** y **Punto de Venta**.','El nombre del plan se lee por palabras: velocidad (100, 150, Veloz, Turbo, Sónico, Relámpago, 5 y 10 Gigas, o sus equivalentes de Negocios), si trae **TV** y si trae **Netflix, Amazon, Disney, Max o Bundle**. Las versiones (V1, v9), VSB, PRO y las pantallas no cambian el puntaje.','La tabla completa está en **🎟️ ¿Cuántos puntos vale cada paquete?**, abajo en la misma sección.']},
     {ojo:'Si un plan sale como **⚠️ Plan sin identificar**, vale 0 por ahora. Aparece en la tarjeta **Planes sin identificar**: avisa para agregarlo.'},
@@ -8620,6 +8623,18 @@ const RALLY_FIN=new Date(2027,0,3,23,59,59,999);
 const RALLY_VISIBLE_HASTA=new Date(2027,0,15,23,59,59,999);
 // Mínimo de paquetes del distrito (Cambaceo + Punto de Venta) en todo el rally.
 const RALLY_META_DISTRITO=2711;
+// Piso para entrar al sorteo (correo de Administración de Ventas, 2 dic 2026): en todo el rally,
+// el vendedor necesita 11 instalaciones Y $5,720 de ingreso; el coach, 77 y $40,040 de su equipo.
+// Ingreso = suma de la col. S de BASE DE DATOS (con IVA) de esas instalaciones ÷ 1.16.
+const RALLY_PISO_VEND={inst:11,ingreso:5720};
+const RALLY_PISO_COACH={inst:77,ingreso:40040};
+function pisoRally(paq,ingreso,piso){
+  const faltaInst=Math.max(0,piso.inst-paq),faltaIng=Math.max(0,Math.round((piso.ingreso-ingreso)*100)/100);
+  return{paq,ingreso,piso,faltaInst,faltaIng,okInst:!faltaInst,okIng:!faltaIng,ok:!faltaInst&&!faltaIng};
+}
+const pesosRally=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-MX');
+const pisoTxt=p=>p.ok?'✅ Piso cumplido'
+  :`🚧 Falta${p.faltaInst&&p.faltaIng?'n':''} ${[p.faltaInst&&`${p.faltaInst} inst.`,p.faltaIng&&`${pesosRally(p.faltaIng)} de ingreso`].filter(Boolean).join(' y ')}`;
 const rallyVisible=(d=new Date())=>d<=RALLY_VISIBLE_HASTA;
 const RALLY_PREMIOS=[
   {medalla:'🥇',lugar:'1er lugar',premio:'Motocicleta',detalle:'Italika DT150',img:'img/rally/moto.webp',emoji:'🏍️'},
@@ -8680,15 +8695,20 @@ const RALLY_CANALES={'CAMBACEO':'Cambaceo','PUNTO DE VENTA':'Punto de Venta'};
 function instalacionesRally(m){
   const bd=new Map(),canales={};
   (m.ventas||[]).forEach(v=>{
-    const k=normCuentaRally(v.cuenta);if(k&&!bd.has(k))bd.set(k,v);
+    // Si una cuenta trae varios renglones, se queda el que sí tiene fecha de instalación (col. F).
+    const k=normCuentaRally(v.cuenta);if(k&&(!bd.has(k)||(!bd.get(k).activacion&&v.activacion)))bd.set(k,v);
     const c=normCanalRally(v.canal);if(c)canales[c]=(canales[c]||0)+1;
   });
   const canalHabitual=(Object.entries(canales).sort((a,b)=>b[1]-a[1])[0]||[''])[0];
   const out=[],vistas=new Set();
-  const agregar=(cuenta,fecha,plan,canal,fuente)=>{
+  // ingreso: col. S de BASE DE DATOS de esa cuenta, sin IVA. sinIngreso: la cuenta no trae col. S
+  // (o no aparece en BASE DE DATOS) y por eso no suma al piso de ingreso.
+  const agregar=(cuenta,fecha,plan,canal,fuente,arpu)=>{
     const c=normCanalRally(canal)||canalHabitual;
     if(c&&!RALLY_CANALES[c])return; // Call Center, Venta Técnico, etc.
-    out.push({cuenta:String(cuenta||''),fecha,plan:String(plan||'').trim(),canal:RALLY_CANALES[c]||'',fuente,...clasificarPlanRally(plan)});
+    const a=Number(arpu)||0;
+    out.push({cuenta:String(cuenta||''),fecha,plan:String(plan||'').trim(),canal:RALLY_CANALES[c]||'',fuente,
+      ingreso:a/1.16,sinIngreso:!a,...clasificarPlanRally(plan)});
   };
   (m.cuentasCom||[]).forEach(c=>{
     const k=normCuentaRally(c.cuenta);
@@ -8696,14 +8716,14 @@ function instalacionesRally(m){
     vistas.add(k); // aunque su fecha caiga fuera del rally: la fecha de COMISIONES es la que vale
     if(!enRango(c.fechaInstalacion,RALLY_INI,RALLY_FIN))return;
     const v=bd.get(k);
-    agregar(c.cuenta,c.fechaInstalacion,c.plan||v?.plan,v?.canal,'COMISIONES');
+    agregar(c.cuenta,c.fechaInstalacion,c.plan||v?.plan,v?.canal,'COMISIONES',v?.arpu);
   });
   (m.ventas||[]).forEach(v=>{
     if(!v.activacion||!enRango(v.activacion,RALLY_INI,RALLY_FIN))return;
     const k=normCuentaRally(v.cuenta)||('OS '+v.os);
     if(vistas.has(k))return;
     vistas.add(k);
-    agregar(v.cuenta||v.os,v.activacion,v.plan,v.canal,'BASE DE DATOS');
+    agregar(v.cuenta||v.os,v.activacion,v.plan,v.canal,'BASE DE DATOS',v.arpu);
   });
   return out.sort((a,b)=>a.fecha-b.fecha);
 }
@@ -8741,11 +8761,13 @@ function textoRallyEquipo(titulo,periodo,filas,corte){
     RALLY_PREMIOS_TXT,
     '',
     '📊 *Así vamos:*',
-    ...(lista.length?lista.map((f,i)=>`${medallaRally(i,f.pts)} *${nombreCorto(f.m.nombre)}* — 🎟️ ${foliosTxt(f.pts)} · 📦 ${f.paq} paq.`):['Todavía no hay instalaciones. ¡A darle! 💪']),
+    ...(lista.length?lista.map((f,i)=>`${medallaRally(i,f.pts)} *${nombreCorto(f.m.nombre)}* — 🎟️ ${foliosTxt(f.pts)} · 📦 ${f.paq} paq. · ${f.piso.ok?'✅':'🚧'}${esCondicionado(f.m.badge)?' · ⚠️ Cond.':''}`):['Todavía no hay instalaciones. ¡A darle! 💪']),
     ...(con.length>tope?[`…y ${con.length-tope} más con instalaciones.`]:[]),
     ...(sin.length&&sin.length<=15?['',`😴 Aún sin instalar: ${sin.map(f=>nombreCorto(f.m.nombre)).join(', ')}`]:sin.length?['',`😴 ${sin.length} vendedores aún sin instalar.`]:[]),
     '',
     `🎁 *Total:* 📦 ${paqTxt(tot.paq)} · 🎟️ ${foliosTxt(tot.pts)}`,
+    `🚧 *Piso para entrar al sorteo* (todo el rally): ${RALLY_PISO_VEND.inst} instalaciones y ${pesosRally(RALLY_PISO_VEND.ingreso)} de ingreso sin IVA. ✅ Ya lo tienen: ${filas.filter(f=>f.piso.ok).length} de ${filas.length}.`,
+    '⚠️ Quien cierre diciembre como *Condicionado* queda fuera del sorteo.',
     '💡 Los planes con TV y Netflix/Bundle valen hasta 4 folios. ¡Súbele al paquete! 🚀',
     RALLY_PIE,
   ].join('\n');
@@ -8759,9 +8781,10 @@ function textoRallyCoaches(titulo,periodo,filas,corte){
     RALLY_PREMIOS_TXT,
     '',
     '📊 *Así vamos:*',
-    ...filas.slice(0,30).map((c,i)=>`${medallaRally(i,c.pts)} *${nombreCorto(c.nombre)}* — 🎟️ ${foliosTxt(c.pts)} · 📦 ${c.paq} paq. · 👥 ${c.conInst}/${c.vend} con inst.`),
+    ...filas.slice(0,30).map((c,i)=>`${medallaRally(i,c.pts)} *${nombreCorto(c.nombre)}* — 🎟️ ${foliosTxt(c.pts)} · 📦 ${c.paq} paq. · 👥 ${c.conInst}/${c.vend} con inst.\n   ${pisoTxt(c.piso)} (${c.piso.paq}/${RALLY_PISO_COACH.inst} inst. · ${pesosRally(c.piso.ingreso)})`),
     '',
     '💡 El coach suma los puntos de todo su equipo.',
+    `🚧 *Piso del coach* (todo el rally, su equipo): ${RALLY_PISO_COACH.inst} instalaciones y ${pesosRally(RALLY_PISO_COACH.ingreso)} de ingreso sin IVA.`,
     RALLY_PIE,
   ].join('\n');
 }
@@ -8775,9 +8798,15 @@ function textoRallyVendedor(f,periodo,semanas){
     `📦 ${paqTxt(f.paq)} instalado${f.paq!==1?'s':''} · 🎟️ *${foliosTxt(f.pts)}*`,
     ...(porSem.length>1?[`🗓️ Por semana: ${porSem.map(x=>`S${x.s.num}: ${x.pts}`).join(' · ')}`]:[]),
     '',
+    `🚧 *Piso para entrar al sorteo* (todo el rally):`,
+    `   ${f.piso.okInst?'✅':'▫️'} Instalaciones: ${f.piso.paq} de ${RALLY_PISO_VEND.inst}`,
+    `   ${f.piso.okIng?'✅':'▫️'} Ingreso sin IVA: ${pesosRally(f.piso.ingreso)} de ${pesosRally(RALLY_PISO_VEND.ingreso)}`,
+    `   ${pisoTxt(f.piso)}`,
+    ...(esCondicionado(f.m.badge)?['⚠️ Hoy estás en segmento *Condicionado*: si cierras diciembre así, quedas fuera del sorteo.']:[]),
+    '',
     ...(f.its.length?['🧾 *Tus instalaciones:*',...f.its.flatMap(i=>[
       `📅 ${dmRally(i.fecha)} · Cta ${i.cuenta}`,
-      `   📡 ${i.plan||'Sin plan'}`,
+      `   📡 ${i.plan||'Sin plan'}${i.sinIngreso?' · 💵 sin ingreso en BASE':` · 💵 ${pesosRally(i.ingreso)}`}`,
       i.mb?`   ➡️ ${i.etiqueta} = *${foliosTxt(i.puntos)}* ${'🎟️'.repeat(i.puntos)}`:'   ⚠️ Plan sin identificar (en revisión)',
     ])]:['Todavía no tienes instalaciones en el rally. ¡Hoy es buen día para la primera! 💪']),
     ...(sinId.length?['',`⚠️ ${sinId.length} plan${sinId.length!==1?'es':''} sin identificar: no suma${sinId.length!==1?'n':''} hasta revisarlo.`]:[]),
@@ -8798,6 +8827,25 @@ function BotonWhatsRally({texto,children,chico}){
     style={{display:'inline-flex',alignItems:'center',gap:6,padding:chico?'6px 12px':'9px 14px',borderRadius:8,background:'#25D366',color:'#fff',fontSize:chico?13:14,fontWeight:700,textDecoration:'none'}}>
     📲 {children}
   </a>;
+}
+function ChipPiso({p}){
+  return <span title={pisoTxt(p)} style={{fontSize:11,fontWeight:800,padding:'1px 7px',borderRadius:999,whiteSpace:'nowrap',
+    background:p.ok?'var(--gbg)':'var(--ybg)',color:p.ok?'var(--green)':'#b45309'}}>{p.ok?'✅ Piso':'🚧 Piso'}</span>;
+}
+// Las dos condiciones del piso (instalaciones e ingreso sin IVA), con su barra cada una.
+function BarrasPiso({p}){
+  const fila=(ok,l,n,de,txtN,txtDe)=><div style={{marginBottom:6}}>
+    <div style={{display:'flex',justifyContent:'space-between',gap:8,fontSize:12,marginBottom:2}}>
+      <span style={{fontWeight:700}}>{ok?'✅':'▫️'} {l}</span>
+      <span style={{color:'var(--dim)',whiteSpace:'nowrap'}}><b style={{color:'var(--text)'}}>{txtN}</b> de {txtDe}</span>
+    </div>
+    <BarraAvance n={Math.min(n,de)} de={de} color={ok?'var(--green)':'#d97706'}/>
+  </div>;
+  return <div>
+    {fila(p.okInst,'Instalaciones',p.paq,p.piso.inst,p.paq,p.piso.inst)}
+    {fila(p.okIng,'Ingreso sin IVA',p.ingreso,p.piso.ingreso,pesosRally(p.ingreso),pesosRally(p.piso.ingreso))}
+    <div style={{fontSize:12,fontWeight:700,color:p.ok?'var(--green)':'#b45309'}}>{pisoTxt(p)}</div>
+  </div>;
 }
 function TablaPuntosRally(){
   const th={padding:'6px 4px',fontSize:11,fontWeight:800,color:'var(--dim)',textAlign:'center',lineHeight:1.2};
@@ -8842,16 +8890,21 @@ function RallyTab({session,team,coaches}){
     const enFiltro=m=>filtro==='todos'||(filtro.startsWith('C:')?m.reportaA===filtro.slice(2):liderDeCoach[m.reportaA]===filtro.slice(2));
     return vendedores.filter(v=>enFiltro(v.m)).map(v=>{
       const its=sem?v.items.filter(i=>enRango(i.fecha,sem.ini,sem.fin)):v.items;
-      return{...v,its,paq:its.length,pts:its.reduce((s,i)=>s+i.puntos,0)};
+      // El piso se mide siempre con todo el rally, aunque se esté viendo una semana.
+      const piso=pisoRally(v.items.length,v.items.reduce((s,i)=>s+i.ingreso,0),RALLY_PISO_VEND);
+      return{...v,its,paq:its.length,pts:its.reduce((s,i)=>s+i.puntos,0),piso,sinIngreso:v.items.filter(i=>i.sinIngreso).length};
     }).sort(ordenRally);
   },[vendedores,filtro,sem,liderDeCoach]);
   const filasCoach=useMemo(()=>{
     const g={};
     filas.forEach(f=>{const k=f.m.reportaA||'Sin coach';
-      const x=g[k]=g[k]||{nombre:k,lider:liderDeCoach[k]||'',paq:0,pts:0,vend:0,conInst:0};
-      x.paq+=f.paq;x.pts+=f.pts;x.vend++;if(f.paq)x.conInst++;});
-    return Object.values(g).sort(ordenRally);
+      const x=g[k]=g[k]||{nombre:k,lider:liderDeCoach[k]||'',paq:0,pts:0,vend:0,conInst:0,pisoVend:0,instT:0,ingT:0};
+      x.paq+=f.paq;x.pts+=f.pts;x.vend++;if(f.paq)x.conInst++;if(f.piso.ok)x.pisoVend++;
+      x.instT+=f.piso.paq;x.ingT+=f.piso.ingreso;});
+    return Object.values(g).map(x=>({...x,piso:pisoRally(x.instT,x.ingT,RALLY_PISO_COACH)})).sort(ordenRally);
   },[filas,liderDeCoach]);
+  const pisoOk=filas.filter(f=>f.piso.ok).length;
+  const condicionados=filas.filter(f=>esCondicionado(f.m.badge));
   const tot=filas.reduce((a,f)=>({paq:a.paq+f.paq,pts:a.pts+f.pts,con:a.con+(f.paq?1:0)}),{paq:0,pts:0,con:0});
   const totalDistrito=useMemo(()=>vendedores.reduce((s,v)=>s+v.items.length,0),[vendedores]);
   const sinId=useMemo(()=>{const x={};filas.forEach(f=>f.its.forEach(i=>{if(!i.mb){const k=i.plan||'(vacío)';x[k]=(x[k]||0)+1;}}));return Object.entries(x).sort((a,b)=>b[1]-a[1]);},[filas]);
@@ -8928,6 +8981,30 @@ function RallyTab({session,team,coaches}){
       {corte&&<p style={{fontSize:12,color:'var(--dim)',textAlign:'center',margin:'10px 0 0'}}>Datos de la BASE al {corte} · fuente: COMISIONES y BASE DE DATOS</p>}
     </Card>
 
+    {/* Piso para participar */}
+    <Card title="🚧 Piso para entrar al sorteo">
+      <p style={{fontSize:14,lineHeight:1.5,margin:'0 0 10px'}}>
+        Para que sus folios entren al sorteo hay que llegar al piso <b>en todo el rally</b> (2 dic – 3 ene), cumpliendo <b>las dos</b> cosas:
+      </p>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:8,marginBottom:10}}>
+        {[['🧑 Vendedor',RALLY_PISO_VEND,`${pisoOk}/${filas.length} ya lo tienen`],['🏅 Coach (su equipo)',RALLY_PISO_COACH,`${filasCoach.filter(c=>c.piso.ok).length}/${filasCoach.length} ya lo tienen`]].map(([l,p,s])=>
+          <div key={l} style={{padding:'10px 8px',borderRadius:10,background:'var(--bg)',textAlign:'center'}}>
+            <div style={{fontSize:13,fontWeight:800,marginBottom:4}}>{l}</div>
+            <div style={{fontSize:15,fontWeight:900}}>📦 {p.inst} inst.</div>
+            <div style={{fontSize:15,fontWeight:900}}>💵 {pesosRally(p.ingreso)}</div>
+            <div style={{fontSize:12,color:'var(--dim)',fontWeight:600,marginTop:4}}>{s}</div>
+          </div>)}
+      </div>
+      <p style={{fontSize:12,color:'var(--dim)',margin:'0 0 8px',lineHeight:1.4}}>
+        Ingreso = suma del precio del plan (col. S de BASE DE DATOS) de esas instalaciones, <b>sin IVA</b> (÷ 1.16). Equivale a un ARPU promedio de {pesosRally(RALLY_PISO_VEND.ingreso/RALLY_PISO_VEND.inst)}.
+        El piso no cambia al ver una semana: siempre cuenta todo el rally.
+      </p>
+      <div style={{padding:'9px 11px',borderRadius:10,background:'var(--rbg)',color:'var(--red)',fontSize:13,fontWeight:600,lineHeight:1.45}}>
+        ⚠️ Quien <b>cierre diciembre como Condicionado</b> queda fuera del sorteo, aunque tenga el piso.
+        {condicionados.length>0&&<div style={{marginTop:4,fontWeight:700}}>Hoy en Condicionado ({condicionados.length}): {condicionados.map(f=>nombreCorto(f.m.nombre)).join(', ')}</div>}
+      </div>
+    </Card>
+
     {/* Filtros */}
     <Card>
       <div style={{display:'flex',gap:6,marginBottom:10}}>
@@ -8960,6 +9037,11 @@ function RallyTab({session,team,coaches}){
               <span style={{display:'block',fontSize:12,color:'var(--dim)'}}>
                 {varios&&f.m.reportaA?`🏅 ${nombreCorto(f.m.reportaA)} · `:''}📦 {paqTxt(f.paq)}{sinIdV?` · ⚠️ ${sinIdV} sin identificar`:''}
               </span>
+              <span style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:5,marginTop:3,fontSize:11,color:'var(--dim)'}}>
+                <ChipPiso p={f.piso}/>
+                <span>{f.piso.paq}/{RALLY_PISO_VEND.inst} inst. · {pesosRally(f.piso.ingreso)}</span>
+                {esCondicionado(f.m.badge)&&<span style={{fontWeight:800,padding:'1px 7px',borderRadius:999,background:'var(--rbg)',color:'var(--red)'}}>⚠️ Condicionado</span>}
+              </span>
             </span>
             <span style={{textAlign:'right',flexShrink:0}}>
               <span style={{display:'block',fontSize:22,fontWeight:900,color:f.pts?'#d97706':'var(--dim)',lineHeight:1}}>{f.pts}</span>
@@ -8968,6 +9050,12 @@ function RallyTab({session,team,coaches}){
             <span style={{flexShrink:0,color:'var(--dim)',fontSize:18,transform:ab?'rotate(90deg)':'none',transition:'transform .15s'}}>›</span>
           </button>
           {ab&&<div style={{padding:'2px 4px 12px 40px'}}>
+            <div style={{padding:'8px 10px',borderRadius:10,background:'var(--bg)',marginBottom:8}}>
+              <div style={{fontSize:12,fontWeight:800,color:'var(--dim)',marginBottom:6}}>🚧 PISO · TODO EL RALLY</div>
+              <BarrasPiso p={f.piso}/>
+              {f.sinIngreso>0&&<div style={{fontSize:11,color:'var(--dim)',marginTop:4}}>{f.sinIngreso} instalación{f.sinIngreso!==1?'es':''} sin precio en la col. S de BASE DE DATOS: no suma{f.sinIngreso!==1?'n':''} ingreso.</div>}
+              {esCondicionado(f.m.badge)&&<div style={{fontSize:12,fontWeight:700,color:'var(--red)',marginTop:6}}>⚠️ Hoy está en Condicionado: si cierra diciembre así, queda fuera del sorteo.</div>}
+            </div>
             {!sem&&f.items.length>0&&<div style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:8}}>
               {semanas.map(s=>{const its=f.items.filter(x=>enRango(x.fecha,s.ini,s.fin));const p=its.reduce((a,x)=>a+x.puntos,0);
                 return <span key={s.num} style={{fontSize:12,padding:'3px 8px',borderRadius:8,background:p?'var(--accent-light)':'var(--bg)',color:p?'var(--accent)':'var(--dim)',fontWeight:700}}>S{s.num}: {p} 🎟️</span>;})}
@@ -8976,7 +9064,7 @@ function RallyTab({session,team,coaches}){
             {f.its.map((x,j)=><div key={j} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 0',borderTop:j?'1px dashed var(--border)':'none'}}>
               <span style={{flex:1,minWidth:0}}>
                 <span style={{display:'block',fontSize:13,fontWeight:800}}>{x.mb?x.etiqueta:'⚠️ Plan sin identificar'}</span>
-                <span style={{display:'block',fontSize:12,color:'var(--dim)',overflowWrap:'anywhere'}}>{x.plan||'Sin plan'}</span>
+                <span style={{display:'block',fontSize:12,color:'var(--dim)',overflowWrap:'anywhere'}}>{x.plan||'Sin plan'} · 💵 {x.sinIngreso?'sin precio en BASE':`${fmtMoney(x.ingreso)} sin IVA`}</span>
                 <span style={{display:'block',fontSize:11,color:'var(--dim)'}}>📅 {dmRally(x.fecha)} · Cta {x.cuenta}{x.canal?` · ${x.canal==='Cambaceo'?'🚪':'🏪'} ${x.canal}`:''}{x.fuente==='BASE DE DATOS'?' · aún no en COMISIONES':''}</span>
               </span>
               <ChipPuntos n={x.puntos} ok={!!x.mb}/>
@@ -8986,7 +9074,7 @@ function RallyTab({session,team,coaches}){
         </div>;})}
     </Card>
     :<Card title={`🏅 Coaches · ${titulo}`}>
-      <p style={{fontSize:13,color:'var(--dim)',margin:'0 0 10px'}}>El coach suma los puntos de todo su equipo. Para ganar también debe cumplir los indicadores mínimos de Bronce al cierre de diciembre y no tener sanciones.</p>
+      <p style={{fontSize:13,color:'var(--dim)',margin:'0 0 10px'}}>El coach suma los puntos de todo su equipo. Para entrar al sorteo su equipo debe llegar al piso de <b>{RALLY_PISO_COACH.inst} instalaciones y {pesosRally(RALLY_PISO_COACH.ingreso)}</b> sin IVA en todo el rally, y él debe cumplir los indicadores mínimos de Bronce al cierre de diciembre y no tener sanciones.</p>
       <div style={{marginBottom:10}}><BotonWhatsRally texto={textoRallyCoaches(titulo,periodo,filasCoach,corte)}>Enviar ranking de coaches</BotonWhatsRally></div>
       {filasCoach.map((c,i)=><button key={c.nombre} onClick={()=>{setFiltro('C:'+c.nombre);setVista('vendedores');setAbierto(null);}}
         style={{display:'flex',alignItems:'center',gap:10,width:'100%',padding:'10px 2px',background:'none',border:'none',borderBottom:'1px solid var(--border)',textAlign:'left',cursor:'pointer',color:'var(--text)'}}>
@@ -8994,6 +9082,12 @@ function RallyTab({session,team,coaches}){
         <span style={{flex:1,minWidth:0}}>
           <span style={{display:'block',fontSize:15,fontWeight:800,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{nombreCorto(c.nombre)}</span>
           <span style={{display:'block',fontSize:12,color:'var(--dim)'}}>{esDistrito&&c.lider?`⭐ ${nombreCorto(c.lider)} · `:''}📦 {paqTxt(c.paq)} · 👥 {c.conInst}/{c.vend} con inst.</span>
+          <span style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:5,marginTop:3,fontSize:11,color:'var(--dim)'}}>
+            <ChipPiso p={c.piso}/>
+            <span>{c.piso.paq}/{RALLY_PISO_COACH.inst} inst. · {pesosRally(c.piso.ingreso)} de {pesosRally(RALLY_PISO_COACH.ingreso)}</span>
+            {!c.piso.ok&&<span>· {pisoTxt(c.piso).replace('🚧 ','')}</span>}
+            <span>· 🧑 {c.pisoVend}/{c.vend} vend. con piso</span>
+          </span>
         </span>
         <span style={{textAlign:'right',flexShrink:0}}>
           <span style={{display:'block',fontSize:22,fontWeight:900,color:c.pts?'#d97706':'var(--dim)',lineHeight:1}}>{c.pts}</span>
@@ -9021,8 +9115,9 @@ function RallyTab({session,team,coaches}){
     <Card title="📜 Reglas para ganar">
       <ul style={{margin:0,paddingLeft:20,fontSize:14,lineHeight:1.55}}>
         <li>Cuentan las instalaciones del <b>2 de diciembre de 2026 al 3 de enero de 2027</b>, con cortes semanales de lunes a domingo.</li>
-        <li><b>Vendedor:</b> 3 premios por distrito. No estar en segmento <b>Condicionado</b> al cierre de diciembre y no tener sanciones administrativas.</li>
-        <li><b>Coach:</b> 3 premios por región. Cumplir los indicadores mínimos de <b>Bronce</b> al cierre de diciembre y no tener sanciones.</li>
+        <li><b>Vendedor:</b> 3 premios por distrito. Piso de <b>{RALLY_PISO_VEND.inst} instalaciones y {pesosRally(RALLY_PISO_VEND.ingreso)}</b> de ingreso sin IVA en todo el rally. Quien cierre diciembre en segmento <b>Condicionado</b> queda fuera, igual que quien tenga sanciones administrativas.</li>
+        <li><b>Coach:</b> 3 premios por región. Piso de su equipo de <b>{RALLY_PISO_COACH.inst} instalaciones y {pesosRally(RALLY_PISO_COACH.ingreso)}</b> sin IVA en todo el rally. Cumplir los indicadores mínimos de <b>Bronce</b> al cierre de diciembre y no tener sanciones.</li>
+        <li>Ingreso = col. S de BASE DE DATOS de cada instalación ÷ 1.16 (sin IVA).</li>
         <li>El distrito debe cumplir su mínimo de <b>{RALLY_META_DISTRITO.toLocaleString('es-MX')} paquetes</b>.</li>
         <li>Si el folio ganador no cumple o es de alguien que causó baja, el premio pasa al siguiente folio ganador.</li>
         <li>Los folios oficiales (0001, 0002…) los publica Totalplay la semana siguiente a cada corte. Aquí ves los <b>puntos</b> que llevas, que son tus folios.</li>
